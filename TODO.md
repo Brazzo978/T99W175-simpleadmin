@@ -123,8 +123,14 @@ Applied automatically when the ICCID changes (decided 2026-10-19).
       (stubbed `atcli_smd8`): no fallback, fallback after a slot switch,
       `--now`, own profile first, manual apply, bad references; CGI save,
       delete, apply and GET with a fake session
-- [ ] Fallback profile installed and checked on the modem (a SIM without a
-      profile after a slot switch gets the fallback APN)
+- [x] Fallback profile installed on the modem (2026-11-26, full
+      `./install.sh`: only sim-profiles, the CGI and the front-end changed;
+      both bridges identical): `sim-profiles current` reports
+      `PROFILE=sim` for the Wind SIM, `fallback.conf` with `internet.wind`,
+      the CGI serves it and the SIM Profiles page shows the Fallback
+      Profile card, no console errors
+- [ ] The fallback path live: a SIM without a profile of its own after a
+      slot switch (both SIMs in the modem have one today)
 - [ ] Check that the operator profile (MBN) does not rewrite profile 1
       after an apply
 
