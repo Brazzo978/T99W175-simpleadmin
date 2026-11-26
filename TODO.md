@@ -213,6 +213,19 @@ They send the same commands as the classic pages did.
       untested on busybox 1.29.3 httpd (started without `-c`)
 - [x] Tailscale auth key in the GET query string of `cgi-bin/tailscale`:
       risk accepted (2026-10-07)
+- [x] Front-end lint errors (2026-11-26): the 13 `react-hooks` errors
+      (`set-state-in-effect` x12, `purity` x1) fixed: initial loads start
+      with `setTimeout(fn, 0)` in the effect (as `use-sim-profiles` did),
+      nav group and SMS dialog adjust state while rendering, unit
+      preferences use `useSyncExternalStore`, `AnimatedBeam` (unused) has a
+      fixed default duration. `eslint .`: 0 errors
+- [ ] Front-end lint warnings left: 13 `no-location-assign-relative-destination`
+      (`window.location.href` to internal pages), 4 `no-img-element`, 1
+      `react-hooks/incompatible-library`
+- [ ] Lint fixes checked on the modem: SMS (compose resets on open),
+      sidebar (the active group opens on navigation), reboot countdown, AT
+      terminal history, credentials, Tailscale, About, eSIM, network and
+      radio settings
 
 ## Done on 2026-10-19 ✅
 - [x] Text assets installed gzip-only (web root 5.5 → 2 MB, rootfs 4.9 →

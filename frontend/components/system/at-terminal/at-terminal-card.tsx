@@ -153,7 +153,9 @@ export default function ATTerminalCard() {
 
   // Load history from localStorage on mount
   useEffect(() => {
-    setHistory(loadHistory());
+    // The first load sets state: start it after the effect, not inside it.
+    const id = setTimeout(() => setHistory(loadHistory()), 0);
+    return () => clearTimeout(id);
   }, []);
 
   // Sync history to localStorage and auto-scroll

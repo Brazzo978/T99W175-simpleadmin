@@ -42,13 +42,17 @@ export function RebootCountdown() {
 
   // Direct-access guard: only show countdown if a reboot was actually triggered
   useEffect(() => {
-    const flag = sessionStorage.getItem(SESSION_KEY);
-    if (!flag) {
-      window.location.href = "/login/";
-      return;
-    }
-    sessionStorage.removeItem(SESSION_KEY);
-    setVerified(true);
+    // Checked after the effect, not inside it: it sets state.
+    const id = setTimeout(() => {
+      const flag = sessionStorage.getItem(SESSION_KEY);
+      if (!flag) {
+        window.location.href = "/login/";
+        return;
+      }
+      sessionStorage.removeItem(SESSION_KEY);
+      setVerified(true);
+    }, 0);
+    return () => clearTimeout(id);
   }, []);
 
   // Keep ref in sync so the polling effect can read it without re-subscribing

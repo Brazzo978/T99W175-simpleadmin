@@ -52,8 +52,6 @@ export function NavGroup({
   const { t } = useTranslation("sidebar")
   const rawPathname = usePathname()
   const pathname = rawPathname.endsWith('/') && rawPathname !== '/' ? rawPathname.slice(0, -1) : rawPathname
-  const [openItems, setOpenItems] = React.useState<Record<string, boolean>>({})
-
   // Check if the current path matches the item or any of its declared sub-items.
   // Uses sub-item URLs instead of prefix matching to avoid false positives
   // (e.g., "/cellular" matching "/cellular/settings" which belongs to a different nav item).
@@ -63,13 +61,22 @@ export function NavGroup({
     return false
   }, [pathname])
 
-  React.useEffect(() => {
+  const activeStates = () => {
     const states: Record<string, boolean> = {}
     items.forEach((item) => {
       states[item.t_key] = isItemActive(item)
     })
-    setOpenItems(states)
-  }, [pathname, items, isItemActive])
+    return states
+  }
+
+  // The active item opens on every navigation. Adjusted while rendering, when
+  // the path changes, rather than in an effect that sets state.
+  const [openItems, setOpenItems] = React.useState<Record<string, boolean>>(activeStates)
+  const [openedFor, setOpenedFor] = React.useState({ pathname, items })
+  if (openedFor.pathname !== pathname || openedFor.items !== items) {
+    setOpenedFor({ pathname, items })
+    setOpenItems(activeStates())
+  }
 
   return (
     <SidebarGroup>

@@ -113,7 +113,9 @@ export default function CredentialsComponent() {
   }, [t]);
 
   useEffect(() => {
-    load();
+    // The first load sets state: start it after the effect, not inside it.
+    const id = setTimeout(load, 0);
+    return () => clearTimeout(id);
   }, [load]);
 
   const target = users?.find((u) => u.username === selected) ?? null;

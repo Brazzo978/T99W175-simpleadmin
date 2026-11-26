@@ -114,7 +114,9 @@ export function useNetworkSettings() {
   }, []);
 
   useEffect(() => {
-    refresh();
+    // The first load sets state: start it after the effect, not inside it.
+    const id = setTimeout(refresh, 0);
+    return () => clearTimeout(id);
   }, [refresh]);
 
   /** Saves the whole configuration; the caller decides about the restart. */

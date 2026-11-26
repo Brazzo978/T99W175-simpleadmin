@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 // Display units are a per-browser preference: nothing on the modem depends
 // on them.
@@ -13,17 +13,35 @@ export interface UnitPreferences {
 
 const DEFAULTS: UnitPreferences = { tempUnit: "celsius", distanceUnit: "km" };
 
+// The last value read, so every render does not parse it again and the
+// snapshot keeps its identity while the stored text does not change.
+let cachedRaw: string | null = null;
+let cachedPrefs: UnitPreferences = DEFAULTS;
+
+function readPrefs(): UnitPreferences {
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return DEFAULTS; // Private mode: keep the defaults.
+  }
+  if (raw === cachedRaw) return cachedPrefs;
+  cachedRaw = raw;
+  try {
+    cachedPrefs = raw ? { ...DEFAULTS, ...JSON.parse(raw) } : DEFAULTS;
+  } catch {
+    cachedPrefs = DEFAULTS; // A corrupt value: keep the defaults.
+  }
+  return cachedPrefs;
+}
+
+// Another tab changing the preference updates this one too.
+function subscribe(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
+
+/** The defaults on the server and at hydration, then the stored value. */
 export function useUnitPreferences(): UnitPreferences {
-  const [prefs, setPrefs] = useState<UnitPreferences>(DEFAULTS);
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) setPrefs({ ...DEFAULTS, ...JSON.parse(stored) });
-    } catch {
-      // Private mode or a corrupt value: keep the defaults.
-    }
-  }, []);
-
-  return prefs;
+  return useSyncExternalStore(subscribe, readPrefs, () => DEFAULTS);
 }

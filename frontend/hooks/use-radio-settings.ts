@@ -118,7 +118,9 @@ export function useRadioSettings() {
   }, []);
 
   useEffect(() => {
-    refresh();
+    // The first load sets state: start it after the effect, not inside it.
+    const id = setTimeout(refresh, 0);
+    return () => clearTimeout(id);
   }, [refresh]);
 
   /** Runs an action with the busy flag set, then re-reads the settings. */

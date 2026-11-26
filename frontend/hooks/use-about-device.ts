@@ -65,7 +65,9 @@ export function useAboutDevice(): UseAboutDeviceReturn {
   }, []);
 
   useEffect(() => {
-    fetchLanIp();
+    // The first load sets state: start it after the effect, not inside it.
+    const id = setTimeout(fetchLanIp, 0);
+    return () => clearTimeout(id);
   }, [fetchLanIp]);
 
   const data = useMemo<AboutDeviceData | null>(() => {

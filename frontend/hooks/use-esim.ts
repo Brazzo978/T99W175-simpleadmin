@@ -139,7 +139,9 @@ export function useEsim() {
   }, [api, loadLists]);
 
   useEffect(() => {
-    bootstrap();
+    // The first load sets state: start it after the effect, not inside it.
+    const id = setTimeout(bootstrap, 0);
+    return () => clearTimeout(id);
   }, [bootstrap]);
 
   /** Runs an LPA call with the busy flag, returning an error message or null. */

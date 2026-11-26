@@ -63,13 +63,16 @@ export default function SmsComposeDialog({
     }
   };
 
-  // Reset form when dialog opens
-  React.useEffect(() => {
+  // Reset the form when the dialog opens: adjusted while rendering, when
+  // `open` changes, rather than in an effect that sets state.
+  const [wasOpen, setWasOpen] = React.useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setPhone("");
       setMessage("");
     }
-  }, [open]);
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

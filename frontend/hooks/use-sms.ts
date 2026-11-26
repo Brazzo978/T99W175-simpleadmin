@@ -89,7 +89,9 @@ export function useSms(): UseSmsReturn {
   }, []);
 
   useEffect(() => {
-    fetchInbox();
+    // The first load sets state: start it after the effect, not inside it.
+    const id = setTimeout(fetchInbox, 0);
+    return () => clearTimeout(id);
   }, [fetchInbox]);
 
   const sendSms = useCallback(
