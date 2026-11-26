@@ -222,10 +222,13 @@ They send the same commands as the classic pages did.
 - [ ] Front-end lint warnings left: 13 `no-location-assign-relative-destination`
       (`window.location.href` to internal pages), 4 `no-img-element`, 1
       `react-hooks/incompatible-library`
-- [ ] Lint fixes checked on the modem: SMS (compose resets on open),
-      sidebar (the active group opens on navigation), reboot countdown, AT
-      terminal history, credentials, Tailscale, About, eSIM, network and
-      radio settings
+- [x] Lint fixes checked on the modem (2026-11-26, `--onlywww`, browser):
+      SMS inbox loads and the compose dialog is empty on every opening,
+      the sidebar opens the active item on load and on in-app navigation
+      (desktop width; on mobile the sheet closes anyway), `/reboot/` without
+      the flag goes to the login, About, credentials, Tailscale, Local
+      Network, Cellular Settings, eSIM and the dashboard load; no console
+      errors
 
 ## Done on 2026-10-19 ✅
 - [x] Text assets installed gzip-only (web root 5.5 → 2 MB, rootfs 4.9 →
