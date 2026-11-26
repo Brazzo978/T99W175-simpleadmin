@@ -343,12 +343,12 @@ neither understands nor needs. Here the pages read the two WebSocket bridges
 | Antenna Statistics | the four receive chains (Main, Diversity, MIMO 3, MIMO 4) of the LTE PCell and the 5G cell: which are in use, live RSRP and SINR/SNR, the RSRP spread between them, and per chain the distribution, mean, standard deviation and gap to the Main chain over a 1, 5 or 10 minute window | WebSockets |
 | Antenna Alignment | live RSRP/SINR of the serving cells, three slots (angles of a directional antenna or positions of an omni one) each averaging five one-second samples, a recommendation scored on RSRP and SINR, and what each receive chain sees live; slots are kept in the browser | WebSockets |
 | Frequency Calculator | EARFCN or NR-ARFCN to frequency and bands (DL/UL channel, band edges, duplex spacing), and a frequency to its channel numbers; the serving carriers as quick picks and with their centre frequencies, a history kept in the browser | computed in the browser; WebSockets for the serving carriers |
-| Cellular Settings | network mode, 5G NSA/SA, SIM slot, APN | `^SLMODE`, `^NR5G_MODE`, `^SWITCH_SLOT`, `+CGDCONT` |
-| SIM Profiles | APN and TTL per SIM (ICCID), the active SIM, last apply, apply with progress | `sim_profiles` |
+| Cellular Settings | network mode, 5G NSA/SA (radio only; the SIM slot and the APN are on SIM & APN) | `^SLMODE`, `^NR5G_MODE` |
+| SIM & APN (`/cellular/sim-profiles`) | the active SIM and the slot switch (then `sim-profiles check --now`), APN and TTL per SIM (ICCID) and the fallback, last apply, apply with progress, reset of the APN to the operator default | `sim_profiles`, `^SWITCH_SLOT`, `^SLMODE`, `+CGDCONT` |
 | Band Locking / Cell Locking | LTE, NSA, SA bands; LTE and 5G SA cell locks | `^BAND_PREF_EXT`, `^LTE_LOCK`, `^NR5G_LOCK` |
 | SMS Center | inbox, send, delete | `+CMGL`, `send_sms` |
 | eSIM | profiles, download (QR), notifications | euicc-client API |
-| Local Network | LAN, DHCP, DMZ, IP passthrough, WAN, TTL | `network_settings`, `set_ttl` |
+| Local Network | LAN, DHCP, DMZ, IP passthrough, WAN; the TTL read only (set per SIM on SIM & APN) | `network_settings`, `get_ttl_status` |
 | Connection Monitoring | live check results with captive portal warning, checks (ping, DNS, HTTP probe), latency of the last 24 hours, watchdog (detection, recovery tiers, limits), its status, recovery activity and log | WebSocket, `*_connection_config`, `connection_watchdog`, `watchdog_events`, `get_watchdog_log` |
 | Tailscale VPN, AT Terminal, Credentials | as named | `tailscale`, `user_atcommand`, `manage_credentials` |
 | System | scheduled reboot, IMEI, eSIM manager, factory reset | `reboot_schedule`, `^NV=550`, `toggle_esim`, `factory_reset` |
@@ -543,6 +543,13 @@ connection watchdog then restarts the radio to no avail (seen on 2026-11-26
 with a second SIM in slot 1). `sim-profiles current` reports which profile
 the active SIM gets (`PROFILE=sim|fallback|none`), and in the apply status
 the profile is an ICCID or `fallback`.
+
+APN and TTL are set **only** there: Cellular Settings keeps the radio
+(network mode, 5G mode) and Local Network shows the TTL read only, because
+anything set elsewhere was overwritten by the profile at the next SIM
+change. A slot switch from the page runs `sim-profiles check --now` through
+the CGI (`{"action":"check"}`), so the new SIM gets its profile at once
+instead of at the timer's second check.
 
 `sim-profiles.timer` runs `/opt/scripts/sim-profiles/sim-profiles check`
 every 30 seconds: it reads the ICCID (`AT+ICCID`) and, when it differs from

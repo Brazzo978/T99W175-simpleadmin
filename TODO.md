@@ -131,6 +131,14 @@ Applied automatically when the ICCID changes (decided 2026-10-19).
       Profile card, no console errors
 - [ ] The fallback path live: a SIM without a profile of its own after a
       slot switch (both SIMs in the modem have one today)
+- [x] One place for what depends on the SIM (2026-11-26): the page is now
+      "SIM & APN" (URL unchanged), with the slot switch (it restores
+      `^SLMODE` as before, then the CGI runs `sim-profiles check --now`) and
+      the APN reset; Cellular Settings is radio only with a link card; the
+      TTL on Local Network is read only with a link. CGI `check` action
+      tested with a fake session
+- [ ] Slot switch from the SIM & APN page checked live (needs a slot
+      switch on the modem: the backup LTE drops for about a minute)
 - [ ] Check that the operator profile (MBN) does not rewrite profile 1
       after an apply
 

@@ -13,6 +13,10 @@
 #     {"action":"delete","iccid":"..."}
 #     {"action":"apply","iccid":"..."}  started in the background; answers
 #                                       its id, then poll ?status=1
+#     {"action":"check"}  "sim-profiles check --now" in the background, right
+#                         after a SIM slot switch from the web UI: the new
+#                         SIM gets its profile (or the fallback) at once, as
+#                         after a watchdog switch
 set -eu
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -155,9 +159,18 @@ case "${REQUEST_METHOD:-GET}" in
         fi
         action="$(post_str action)"
         iccid="$(post_str iccid)"
-        valid_ref "$iccid" || fail 400 "The ICCID is 18 to 22 digits"
+        [ "$action" = "check" ] || valid_ref "$iccid" ||
+            fail 400 "The ICCID is 18 to 22 digits"
 
         case "$action" in
+            check)
+                [ -x "$SIM_PROFILES" ] ||
+                    fail 503 "sim-profiles is not installed: run install.sh without --onlywww"
+                # check takes the lock itself (waiting up to 120 s) and does
+                # nothing when the SIM is the one already handled.
+                setsid "$SIM_PROFILES" check --now --trigger slot_switch </dev/null >/dev/null 2>&1 &
+                send_json_response 200 '{"success":true}'
+                ;;
             save)
                 previous="$(post_str previousIccid)"
                 name="$(post_str name | sed 's/^ *//; s/ *$//')"

@@ -179,7 +179,13 @@ export function useSimProfiles() {
     [refresh, t],
   );
 
-  return { data, error: errorText(t, error), isRefreshing, refresh, save, remove };
+  /** Right after a slot switch: the new SIM gets its profile (or the fallback) now. */
+  const checkNow = useCallback(async (): Promise<ProfileResult> => {
+    const result = await post({ action: "check" });
+    return { ok: result.ok, message: result.msg ? translate(t, result.msg) : result.message };
+  }, [t]);
+
+  return { data, error: errorText(t, error), isRefreshing, refresh, save, remove, checkNow };
 }
 
 /**

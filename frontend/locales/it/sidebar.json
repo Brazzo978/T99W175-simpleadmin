@@ -14,7 +14,7 @@
     "sms_center": "SMS",
     "sms_forwarding": "Inoltro SMS",
     "custom_profiles": "Profili personalizzati",
-    "sim_profiles": "Profili SIM",
+    "sim_profiles": "SIM e APN",
     "connection_scenarios": "Scenari di connessione",
     "band_locking": "Blocco bande",
     "tower_locking": "Blocco BTS",

@@ -1,7 +1,7 @@
 {
   "page": {
-    "title": "SIM Profiles",
-    "description": "APN and TTL per SIM card, applied by themselves when the active SIM changes: a swapped card, a slot switch, a watchdog failover."
+    "title": "SIM & APN",
+    "description": "The active SIM and its slot, and a profile per SIM: APN and TTL, applied by themselves when the active SIM changes (a swapped card, a slot switch, a watchdog failover). The fallback covers every SIM without a profile."
   },
   "not_installed": {
     "title": "SIM profiles are not installed on the modem",
@@ -33,7 +33,8 @@
     "apply_now": "Apply Now",
     "create_from_current": "Create from Current Settings",
     "fallback_profile": "Fallback: {{name}}",
-    "apply_fallback": "Apply Fallback Now"
+    "apply_fallback": "Apply Fallback Now",
+    "reset_apn": "Reset APN to Operator Default"
   },
   "last_apply": {
     "title": "Last Apply",
@@ -46,7 +47,8 @@
     "triggers": {
       "manual": "applied by hand",
       "sim_change": "SIM change",
-      "watchdog": "watchdog SIM switch"
+      "watchdog": "watchdog SIM switch",
+      "slot_switch": "slot switch from this page"
     },
     "step_status": {
       "pending": "pending",
@@ -55,6 +57,19 @@
       "failed": "failed",
       "skipped": "skipped"
     }
+  },
+  "slot": {
+    "toast_switched": "Switched to SIM {{slot}}"
+  },
+  "slot_dialog": {
+    "title": "Switch to {{slot}}?",
+    "description": "The connection drops while the modem registers with the other SIM. Right after, that SIM gets its profile (or the fallback): with another APN the radio restarts once more.",
+    "confirm": "Switch SIM"
+  },
+  "reset_dialog": {
+    "title": "Reset the APN to the operator default?",
+    "description": "Every APN context is removed and the modem restarts to take the operator's default, about a minute without a connection. A SIM with a profile gets its APN back at the next SIM change or with Apply Now.",
+    "confirm": "Reset and Restart"
   },
   "fallback": {
     "title": "Fallback Profile",

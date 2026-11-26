@@ -1,7 +1,7 @@
 {
   "page": {
-    "title": "Profili SIM",
-    "description": "APN e TTL per ogni SIM, applicati da soli quando cambia la SIM attiva: una scheda sostituita, un cambio di slot, un failover del watchdog."
+    "title": "SIM e APN",
+    "description": "La SIM attiva e il suo slot, e un profilo per ogni SIM: APN e TTL, applicati da soli quando cambia la SIM attiva (una scheda sostituita, un cambio di slot, un failover del watchdog). Il fallback copre ogni SIM senza profilo."
   },
   "not_installed": {
     "title": "I profili SIM non sono installati sul modem",
@@ -33,7 +33,8 @@
     "apply_now": "Applica ora",
     "create_from_current": "Crea dalle impostazioni attuali",
     "fallback_profile": "Fallback: {{name}}",
-    "apply_fallback": "Applica il fallback ora"
+    "apply_fallback": "Applica il fallback ora",
+    "reset_apn": "Ripristina l'APN dell'operatore"
   },
   "last_apply": {
     "title": "Ultima applicazione",
@@ -46,7 +47,8 @@
     "triggers": {
       "manual": "applicato a mano",
       "sim_change": "cambio di SIM",
-      "watchdog": "cambio SIM del watchdog"
+      "watchdog": "cambio SIM del watchdog",
+      "slot_switch": "cambio di slot da questa pagina"
     },
     "step_status": {
       "pending": "in attesa",
@@ -55,6 +57,19 @@
       "failed": "non riuscito",
       "skipped": "saltato"
     }
+  },
+  "slot": {
+    "toast_switched": "Passato alla SIM {{slot}}"
+  },
+  "slot_dialog": {
+    "title": "Passare a {{slot}}?",
+    "description": "La connessione cade mentre il modem si registra con l'altra SIM. Subito dopo quella SIM riceve il suo profilo (o il fallback): con un altro APN la radio si riavvia ancora una volta.",
+    "confirm": "Cambia SIM"
+  },
+  "reset_dialog": {
+    "title": "Ripristinare l'APN predefinito dell'operatore?",
+    "description": "Tutti i contesti APN vengono tolti e il modem si riavvia per prendere quello predefinito dell'operatore, circa un minuto senza connessione. Una SIM con un profilo riavrà il suo APN al prossimo cambio di SIM o con Applica ora.",
+    "confirm": "Ripristina e riavvia"
   },
   "fallback": {
     "title": "Profilo di fallback",

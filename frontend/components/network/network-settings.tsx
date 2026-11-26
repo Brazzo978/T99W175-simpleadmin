@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { AlertCircleIcon, RotateCcwIcon, SaveIcon } from "lucide-react";
+import Link from "next/link";
+import { AlertCircleIcon, CardSimIcon, RotateCcwIcon, SaveIcon } from "lucide-react";
 import { toast } from "sonner";
 import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
@@ -138,7 +139,6 @@ export default function NetworkSettingsComponent() {
   const [macChoice, setMacChoice] = useState<string | null>(null);
   const [errors, setErrors] = useState<Problem[]>([]);
   const [askRestart, setAskRestart] = useState(false);
-  const [ttlValue, setTtlValue] = useState<string | null>(null);
 
   const form = draft ?? config;
   const dirty = useMemo(
@@ -193,19 +193,6 @@ export default function NetworkSettingsComponent() {
     }
     sessionStorage.setItem("qm_rebooting", "1");
     window.location.href = "/reboot/";
-  };
-
-  const applyTtl = async (enabled: boolean) => {
-    const value = enabled ? Number(ttlValue ?? (ttl?.value || 64)) : 0;
-    if (enabled && (!Number.isInteger(value) || value < 1 || value > 255)) {
-      toast.error(t("ttl.out_of_range"));
-      return;
-    }
-    const result = await net.setTtlValue(value);
-    if (result.ok) {
-      toast.success(enabled ? t("ttl.set", { value }) : t("ttl.disabled"));
-      setTtlValue(null);
-    } else toast.error(result.message);
   };
 
   if (isLoading || !form) {
@@ -404,30 +391,23 @@ export default function NetworkSettingsComponent() {
           <CardTitle>{t("ttl.title")}</CardTitle>
           <CardDescription>{t("ttl.description")}</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4">
-          <SwitchRow
-            id="ttl"
-            label={t("enabled")}
-            checked={ttl?.enabled ?? false}
-            disabled={isSaving}
-            onChange={(v) => applyTtl(v)}
-          />
-          <Field label={t("ttl.value")} htmlFor="ttl-value">
-            <Input
-              id="ttl-value"
-              inputMode="numeric"
-              value={ttlValue ?? String(ttl?.enabled ? ttl.value : 64)}
-              onChange={(e) => setTtlValue(e.target.value)}
-            />
-          </Field>
+        {/* Read only: the TTL belongs to the SIM, set per SIM (or by the
+            fallback) on the SIM & APN page, which re-applies it on every
+            SIM change. */}
+        <CardContent>
+          <div className="flex items-center justify-between gap-4 rounded-lg border px-4 py-2 text-sm">
+            <span className="text-muted-foreground">{t("ttl.now")}</span>
+            <span className="font-medium tabular-nums">
+              {ttl?.enabled ? ttl.value : t("ttl.off")}
+            </span>
+          </div>
         </CardContent>
         <CardFooter>
-          <Button
-            variant="outline"
-            onClick={() => applyTtl(true)}
-            disabled={isSaving || ttlValue === null}
-          >
-            {t("ttl.apply")}
+          <Button variant="outline" asChild>
+            <Link href="/cellular/sim-profiles">
+              <CardSimIcon />
+              {t("ttl.manage")}
+            </Link>
           </Button>
         </CardFooter>
       </Card>

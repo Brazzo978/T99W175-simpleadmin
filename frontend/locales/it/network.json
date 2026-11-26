@@ -37,12 +37,10 @@
   },
   "ttl": {
     "title": "Override del TTL",
-    "description": "Riscrive il TTL IPv4 dei pacchetti in uscita. Si applica subito, senza riavvio.",
-    "value": "Valore TTL",
-    "apply": "Applica TTL",
-    "out_of_range": "Il TTL deve essere compreso tra 1 e 255",
-    "set": "Override del TTL impostato a {{value}}",
-    "disabled": "Override del TTL disattivato"
+    "description": "Riscrive il TTL IPv4 e l'hop limit IPv6 dei pacchetti in uscita. Dipende dalla SIM: si imposta per ogni SIM, o nel fallback, nella pagina SIM e APN, che lo applica a ogni cambio di SIM.",
+    "now": "TTL attuale",
+    "off": "Disattivo",
+    "manage": "Impostalo in SIM e APN"
   },
   "actions": {
     "save": "Salva impostazioni di rete",

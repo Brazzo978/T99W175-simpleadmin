@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Impostazioni rete mobile",
-    "description": "Tecnologie di rete, slot SIM e APN della connessione dati."
+    "description": "Tecnologie di rete e modalità 5G della radio."
   },
   "network_mode": {
     "title": "Modalità di rete",
@@ -20,29 +20,10 @@
     },
     "toast_set": "Modalità 5G: {{mode}}"
   },
-  "sim_slot": {
-    "title": "Slot SIM",
-    "description": "La SIM 2 è anche la eSIM. Il cambio riavvia la registrazione.",
-    "ready": "SIM pronta",
-    "not_ready": "SIM non pronta",
-    "toast_active": "SIM {{slot}} attiva"
-  },
-  "apn": {
-    "title": "APN",
-    "description": "Il profilo 1 porta la connessione dati. Il salvataggio rimuove gli altri profili e riavvia la radio.",
-    "pdp_type": "Tipo PDP",
-    "save": "Salva APN",
-    "reset": "Ripristina profili APN",
-    "toast_set": "APN impostato su {{apn}}"
-  },
-  "confirm": {
-    "apn_title": "Cambiare l'APN?",
-    "apn_description": "La radio si riavvia per agganciarsi con il nuovo APN: la connessione cade per qualche secondo.",
-    "reset_title": "Ripristinare tutti i profili APN?",
-    "reset_description": "Tutti i profili APN vengono eliminati e il modem si riavvia; poi valgono le impostazioni predefinite dell'operatore.",
-    "sim_title": "Passare alla SIM {{slot}}?",
-    "sim_description": "Il modem si registra di nuovo con l'altra SIM: la connessione resta assente fino al termine.",
-    "continue": "Continua"
+  "sim_link": {
+    "title": "SIM e APN",
+    "description": "Slot SIM, APN e TTL dipendono dalla SIM: si impostano per ogni SIM, con un fallback per le SIM senza profilo, nella pagina SIM e APN.",
+    "open": "Apri SIM e APN"
   },
   "radio_actions": {
     "read_failed": "Impossibile leggere le impostazioni radio",

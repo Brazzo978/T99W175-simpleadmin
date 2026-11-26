@@ -37,12 +37,10 @@
   },
   "ttl": {
     "title": "TTL Override",
-    "description": "Rewrites the IPv4 TTL of outgoing packets. Applied at once, no restart.",
-    "value": "TTL value",
-    "apply": "Apply TTL",
-    "out_of_range": "TTL must be between 1 and 255",
-    "set": "TTL override set to {{value}}",
-    "disabled": "TTL override disabled"
+    "description": "Rewrites the IPv4 TTL and IPv6 hop limit of outgoing packets. It depends on the SIM: set it per SIM, or in the fallback, on the SIM & APN page, which applies it on every SIM change.",
+    "now": "TTL now",
+    "off": "Off",
+    "manage": "Set It in SIM & APN"
   },
   "actions": {
     "save": "Save Network Settings",

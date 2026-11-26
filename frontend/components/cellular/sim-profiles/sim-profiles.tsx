@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
@@ -14,6 +14,7 @@ import {
   PlayIcon,
   PlusIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
   Trash2Icon,
   TriangleAlertIcon,
   XCircleIcon,
@@ -32,6 +33,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   Table,
   TableBody,
@@ -62,11 +64,12 @@ import {
   type ApplyState,
   type SimProfile,
 } from "@/hooks/use-sim-profiles";
+import { useRadioSettings } from "@/hooks/use-radio-settings";
 import { PDP_TYPES, type PdpType } from "@/lib/radio-at";
 import { cn } from "@/lib/utils";
 
 /** Why the last apply ran: keys under last_apply.triggers */
-const TRIGGERS = new Set(["manual", "sim_change", "watchdog"]);
+const TRIGGERS = new Set(["manual", "sim_change", "watchdog", "slot_switch"]);
 
 const PDP_LABELS: Record<string, string> = { IP: "IPv4", IPV6: "IPv6", IPV4V6: "IPv4v6" };
 
@@ -155,6 +158,17 @@ export default function SimProfilesComponent() {
   } | null>(null);
   const [toDelete, setToDelete] = useState<SimProfile | null>(null);
   const [toApply, setToApply] = useState<SimProfile | null>(null);
+  // Slot switch and APN reset: the radio actions of the former Cellular
+  // Settings cards (the switch restores ^SLMODE, the reset restarts the modem).
+  const radio = useRadioSettings();
+  const [pendingSlot, setPendingSlot] = useState<1 | 2 | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const refreshTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    const timers = refreshTimers.current;
+    return () => timers.forEach(clearTimeout);
+  }, []);
 
   const data = sp.data;
   const active = data?.active ?? null;
@@ -209,7 +223,36 @@ export default function SimProfilesComponent() {
     applier.apply(target.iccid);
   };
 
-  const busy = applier.open && (!applier.state || applier.state.status === "applying");
+  const handleSlotSwitch = async () => {
+    const slot = pendingSlot;
+    setPendingSlot(null);
+    if (!slot) return;
+    const result = await radio.switchSim(slot);
+    if (result.ok) toast.success(t("slot.toast_switched", { slot }));
+    else toast.error(result.message);
+    // Even after a partial result the slot may have changed: the check does
+    // nothing when the SIM is the same, and otherwise applies its profile (or
+    // the fallback) now instead of at the timer's second check.
+    const check = await sp.checkNow();
+    if (!check.ok) toast.error(check.message);
+    await sp.refresh();
+    refreshTimers.current.push(
+      setTimeout(() => sp.refresh(), 8000),
+      setTimeout(() => sp.refresh(), 30000),
+    );
+  };
+
+  const handleResetApn = async () => {
+    setConfirmReset(false);
+    const result = await radio.resetApn();
+    if (result.ok) {
+      sessionStorage.setItem("qm_rebooting", "1");
+      window.location.href = "/reboot/";
+    } else toast.error(result.message);
+  };
+
+  const busy =
+    radio.isBusy || (applier.open && (!applier.state || applier.state.status === "applying"));
 
   return (
     <PageShell
@@ -262,9 +305,25 @@ export default function SimProfilesComponent() {
               <Row label="ICCID" mono>
                 {activeIccid || (data.installed ? t("active.no_sim_ready") : t("values.unknown"))}
               </Row>
-              <Row label={t("active.slot")}>
-                {active?.slot ? (active.slot === 2 ? "SIM 2 / eSIM" : "SIM 1") : t("values.unknown")}
-              </Row>
+              <div className="flex items-center justify-between gap-4 py-2 text-sm">
+                <span className="text-muted-foreground shrink-0">{t("active.slot")}</span>
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  size="sm"
+                  value={active?.slot ? String(active.slot) : ""}
+                  onValueChange={(value) => {
+                    const slot = Number(value) as 1 | 2;
+                    if (!value || slot === active?.slot) return;
+                    setPendingSlot(slot);
+                  }}
+                  disabled={busy || !data.installed}
+                  aria-label={t("active.slot")}
+                >
+                  <ToggleGroupItem value="1" className="px-3">SIM 1</ToggleGroupItem>
+                  <ToggleGroupItem value="2" className="px-3">SIM 2 / eSIM</ToggleGroupItem>
+                </ToggleGroup>
+              </div>
               <Row label={t("active.profile")}>
                 {activeProfile ? (
                   <Badge variant="outline" className={BADGE.success}>
@@ -293,6 +352,15 @@ export default function SimProfilesComponent() {
           )}
         </CardContent>
         <CardFooter className="flex flex-wrap justify-end gap-2">
+          <Button
+            variant="ghost"
+            className="mr-auto"
+            onClick={() => setConfirmReset(true)}
+            disabled={busy || !data}
+          >
+            <RotateCcwIcon />
+            {t("active.reset_apn")}
+          </Button>
           {activeProfile ? (
             <>
               <Button
@@ -611,6 +679,36 @@ export default function SimProfilesComponent() {
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel>
             <AlertDialogAction onClick={handleApply}>{t("common:actions.apply")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={pendingSlot !== null} onOpenChange={(o) => !o && setPendingSlot(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("slot_dialog.title", { slot: pendingSlot === 2 ? "SIM 2 / eSIM" : "SIM 1" })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t("slot_dialog.description")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={handleSlotSwitch}>{t("slot_dialog.confirm")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmReset} onOpenChange={setConfirmReset}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("reset_dialog.title")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("reset_dialog.description")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={handleResetApn}>
+              {t("reset_dialog.confirm")}
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

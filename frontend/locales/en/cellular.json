@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Cellular Settings",
-    "description": "Network technologies, SIM slot and the APN of the data connection."
+    "description": "Network technologies and 5G mode of the radio."
   },
   "network_mode": {
     "title": "Network Mode",
@@ -20,29 +20,10 @@
     },
     "toast_set": "5G mode: {{mode}}"
   },
-  "sim_slot": {
-    "title": "SIM Slot",
-    "description": "SIM 2 is also the eSIM. Switching restarts the registration.",
-    "ready": "SIM ready",
-    "not_ready": "SIM not ready",
-    "toast_active": "SIM {{slot}} active"
-  },
-  "apn": {
-    "title": "APN",
-    "description": "Profile 1 carries the data connection. Saving removes the other profiles and restarts the radio.",
-    "pdp_type": "PDP type",
-    "save": "Save APN",
-    "reset": "Reset APN Profiles",
-    "toast_set": "APN set to {{apn}}"
-  },
-  "confirm": {
-    "apn_title": "Change the APN?",
-    "apn_description": "The radio restarts to attach with the new APN: the connection drops for a few seconds.",
-    "reset_title": "Reset every APN profile?",
-    "reset_description": "Every APN profile is deleted and the modem reboots; the operator defaults apply afterwards.",
-    "sim_title": "Switch to SIM {{slot}}?",
-    "sim_description": "The modem registers again with the other SIM: the connection drops until it is done.",
-    "continue": "Continue"
+  "sim_link": {
+    "title": "SIM & APN",
+    "description": "The SIM slot, the APN and the TTL depend on the SIM: they are set per SIM, with a fallback for SIMs without a profile, on the SIM & APN page.",
+    "open": "Open SIM & APN"
   },
   "radio_actions": {
     "read_failed": "Unable to read the radio settings",
