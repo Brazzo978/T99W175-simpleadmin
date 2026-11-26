@@ -388,22 +388,18 @@ export default function SimProfilesComponent() {
           <CardDescription>{t("fallback.description")}</CardDescription>
           <CardAction>
             {fallback ? (
-              <div className="flex gap-1">
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={t("fallback.edit_aria")}
-                  onClick={openFallbackForm}
-                >
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="outline" onClick={openFallbackForm} aria-label={t("fallback.edit_aria")}>
                   <PencilIcon />
+                  {t("fallback.edit")}
                 </Button>
                 <Button
-                  size="icon"
                   variant="ghost"
-                  aria-label={t("fallback.delete_aria")}
                   onClick={() => setToDelete(fallback)}
+                  aria-label={t("fallback.delete_aria")}
                 >
                   <Trash2Icon />
+                  {t("fallback.delete")}
                 </Button>
               </div>
             ) : (
@@ -440,6 +436,14 @@ export default function SimProfilesComponent() {
             </div>
           )}
         </CardContent>
+        {usesFallback && (
+          <CardFooter className="flex justify-end">
+            <Button onClick={() => setToApply(fallback)} disabled={busy || !data?.installed}>
+              <PlayIcon />
+              {t("fallback.apply_active")}
+            </Button>
+          </CardFooter>
+        )}
       </Card>
 
       <Card className="@container/card @3xl/main:col-span-2">

@@ -64,7 +64,10 @@
     "delete_aria": "Delete the fallback profile",
     "empty": "No fallback profile: a SIM without its own profile keeps whatever settings the modem gives it.",
     "default_name": "Fallback",
-    "short": "fallback"
+    "short": "fallback",
+    "edit": "Edit Fallback",
+    "delete": "Delete",
+    "apply_active": "Apply to the Active SIM"
   },
   "list": {
     "title": "Profiles",
