@@ -8,18 +8,24 @@
 #       right after it switches SIM. A new ICCID is applied on the next
 #       check, once the SIM has settled (at once with --now); a profile is
 #       re-applied up to 3 times while the modem does not keep it.
-#   sim-profiles apply ICCID [ID [--locked]]
-#       Apply the profile of ICCID now (cgi-bin/sim_profiles, "Apply"; it
-#       takes the lock itself and passes it on fd 9 with --locked).
+#   sim-profiles apply ICCID|fallback [ID [--locked]]
+#       Apply the profile of ICCID, or the fallback profile, now
+#       (cgi-bin/sim_profiles, "Apply"; it takes the lock itself and passes
+#       it on fd 9 with --locked).
 #   sim-profiles current
 #       Active SIM and settings as KEY=value lines (ICCID, SLOT, APN,
-#       PDP_TYPE, TTL).
+#       PDP_TYPE, TTL, and PROFILE: sim, fallback or none, the profile the
+#       active SIM gets).
 #
 # Profiles: /data/simpleadmin/sim-profiles/<ICCID>.conf with NAME, APN,
-# PDP_TYPE, TTL (APN or TTL empty: left as they are) and UPDATED. The last
-# SIM seen is kept next to them in .state, so a reboot with the same SIM
-# changes nothing. Progress of the running or last apply, for the web UI:
-# /tmp/sim-profiles.apply (JSON). Log: /tmp/sim-profiles.log.
+# PDP_TYPE, TTL (APN or TTL empty: left as they are) and UPDATED. A SIM
+# without a profile of its own gets fallback.conf (same keys) when there is
+# one, otherwise its settings are left as they are: on this modem a slot
+# switch leaves profile 1 with an empty APN, so a SIM nobody wrote a profile
+# for comes up attached but without data. The last SIM seen is kept next to
+# them in .state, so a reboot with the same SIM changes nothing. Progress of
+# the running or last apply, for the web UI: /tmp/sim-profiles.apply (JSON,
+# "iccid" is the profile: an ICCID or "fallback"). Log: /tmp/sim-profiles.log.
 #
 # The APN is set as the Cellular Settings page does it (other contexts
 # removed, profile 1 rewritten), then the radio restarts with AT+CFUN=4 and
@@ -109,6 +115,28 @@ valid_iccid() {
     ''|*[!0-9]*) return 1 ;;
   esac
   [ "${#1}" -ge 18 ] && [ "${#1}" -le 22 ]
+}
+
+# A profile is named by an ICCID or by "fallback" (fallback.conf).
+FALLBACK="fallback"
+
+valid_ref() {
+  [ "$1" = "$FALLBACK" ] || valid_iccid "$1"
+}
+
+# resolve_profile ICCID: the profile that SIM gets (its own, else the
+# fallback); empty when there is none.
+resolve_profile() {
+  if [ -f "$DIR/$1.conf" ]; then
+    echo "$1"
+  elif [ -f "$DIR/$FALLBACK.conf" ]; then
+    echo "$FALLBACK"
+  fi
+}
+
+# How a profile reads in the log: "...1234" or "fallback".
+ref_text() {
+  if [ "$1" = "$FALLBACK" ]; then echo "$FALLBACK"; else echo "...$(tail4 "$1")"; fi
 }
 
 tail4() {
@@ -276,7 +304,8 @@ step_ttl() {
   [ "$have" = 0 ] || D_TTL="$D_TTL, was $have"
 }
 
-# load_profile ICCID: P_* from <ICCID>.conf; false when there is none.
+# load_profile REF: P_* from <REF>.conf (an ICCID or the fallback); false
+# when there is none.
 load_profile() {
   f="$DIR/$1.conf"
   [ -f "$f" ] || return 1
@@ -295,8 +324,9 @@ load_profile() {
   return 0
 }
 
-# apply ICCID TRIGGER ID: runs both steps and leaves the outcome in
-# STATUS_FILE; returns 0 when nothing failed.
+# apply_profile REF TRIGGER [ID [SIM]]: runs both steps of profile REF (an
+# ICCID or the fallback; SIM, for the log, is the ICCID it is applied for)
+# and leaves the outcome in STATUS_FILE; returns 0 when nothing failed.
 apply_profile() {
   APPLY_TRIGGER="$2"
   APPLY_ID="${3:-$(date +%s)-$$}"
@@ -309,12 +339,20 @@ apply_profile() {
   P_ICCID="$1"; P_NAME=""
   if ! load_profile "$1"; then
     APPLY_STATUS="failed"
-    APPLY_ERROR="No profile for SIM ...$(tail4 "$1")"
+    if [ "$1" = "$FALLBACK" ]; then
+      APPLY_ERROR="No fallback profile"
+    else
+      APPLY_ERROR="No profile for SIM ...$(tail4 "$1")"
+    fi
     write_status
     return 1
   fi
   write_status
-  log "Applying profile '$P_NAME' to SIM ...$(tail4 "$1") ($2)"
+  if [ "$1" = "$FALLBACK" ]; then
+    log "Applying the fallback profile '$P_NAME'${4:+ to SIM ...$(tail4 "$4")} ($2)"
+  else
+    log "Applying profile '$P_NAME' to SIM ...$(tail4 "$1") ($2)"
+  fi
   step_apn
   write_status
   step_ttl
@@ -338,7 +376,7 @@ apply_profile() {
   [ "$failed" = 0 ]
 }
 
-# True when the modem already runs the profile of ICCID.
+# True when the modem already runs profile REF.
 profile_holds() {
   load_profile "$1" || return 1
   if [ -n "$P_APN" ]; then
@@ -405,28 +443,32 @@ cmd_check() {
   fi
   [ "$done_flag" = 1 ] && return 0
 
-  if [ ! -f "$DIR/$iccid.conf" ]; then
-    log "No profile for SIM ...$(tail4 "$iccid"): settings left as they are"
+  ref="$(resolve_profile "$iccid")"
+  if [ -z "$ref" ]; then
+    log "No profile for SIM ...$(tail4 "$iccid") and no fallback profile: settings left as they are"
     state_write "$iccid" "$(date +%s)" "$attempts" 1
     return 0
   fi
-  if [ "$attempts" -gt 0 ] && profile_holds "$iccid"; then
+  if [ "$attempts" = 0 ] && [ "$ref" = "$FALLBACK" ]; then
+    log "No profile for SIM ...$(tail4 "$iccid"): the fallback profile applies"
+  fi
+  if [ "$attempts" -gt 0 ] && profile_holds "$ref"; then
     state_write "$iccid" "$(date +%s)" "$attempts" 1
     return 0
   fi
   if [ "$attempts" -ge "$MAX_ATTEMPTS" ]; then
-    log "Profile for SIM ...$(tail4 "$iccid") not kept by the modem after $attempts attempts: giving up until the next SIM change"
+    log "Profile $(ref_text "$ref") for SIM ...$(tail4 "$iccid") not kept by the modem after $attempts attempts: giving up until the next SIM change"
     state_write "$iccid" "$(date +%s)" "$attempts" 1
     return 0
   fi
   attempts=$((attempts + 1))
   state_write "$iccid" "$(date +%s)" "$attempts" 0
-  apply_profile "$iccid" "$trigger"
+  apply_profile "$ref" "$trigger" "" "$iccid"
   return 0
 }
 
 cmd_apply() {
-  valid_iccid "${1:-}" || { echo "usage: sim-profiles apply ICCID [ID [--locked]]" >&2; return 2; }
+  valid_ref "${1:-}" || { echo "usage: sim-profiles apply ICCID|fallback [ID [--locked]]" >&2; return 2; }
   # With --locked the CGI holds the lock on fd 9 for this run: re-locking the
   # inherited descriptor succeeds at once, and without it the lock is taken
   # here as usual.
@@ -440,12 +482,14 @@ cmd_apply() {
     echo "busy" >&2
     return 3
   fi
-  apply_profile "$1" manual "${2:-}"
+  seen="$(kv "$STATE_FILE" ICCID)"
+  apply_profile "$1" manual "${2:-}" "$seen"
   rc=$?
-  # A successful manual apply counts as the profile of the active SIM; a
-  # failed one leaves the automatic retries as they were.
-  if [ "$rc" = 0 ] && [ "$(kv "$STATE_FILE" ICCID)" = "$1" ]; then
-    state_write "$1" "$(date +%s)" 0 1
+  # A successful manual apply counts as the profile of the active SIM when
+  # it is the one that SIM gets (its own, or the fallback for a SIM without
+  # one); a failed one leaves the automatic retries as they were.
+  if [ "$rc" = 0 ] && valid_iccid "$seen" && [ "$(resolve_profile "$seen")" = "$1" ]; then
+    state_write "$seen" "$(date +%s)" 0 1
   fi
   return "$rc"
 }
@@ -456,11 +500,21 @@ cmd_current() {
     slot="$(printf '%s\n' "$AT_OUT" | sed -n 's/^SIM\([12]\) ENABLE.*/\1/p' | head -n 1)"
   fi
   read_contexts
-  echo "ICCID=$(read_iccid)"
+  iccid="$(read_iccid)"
+  profile="none"
+  if valid_iccid "$iccid"; then
+    case "$(resolve_profile "$iccid")" in
+      "") ;;
+      "$FALLBACK") profile="fallback" ;;
+      *) profile="sim" ;;
+    esac
+  fi
+  echo "ICCID=$iccid"
   echo "SLOT=$slot"
   echo "APN=$(printf '%s' "$CUR_APN" | tr -cd 'A-Za-z0-9._-')"
   echo "PDP_TYPE=$(printf '%s' "$CUR_PDP" | tr -cd 'A-Z0-9')"
   echo "TTL=$(current_ttl)"
+  echo "PROFILE=$profile"
 }
 
 mkdir -p "$DIR" 2>/dev/null
@@ -471,7 +525,7 @@ case "$cmd" in
   apply) cmd_apply "$@" ;;
   current) cmd_current ;;
   *)
-    echo "usage: sim-profiles check [--now] [--trigger NAME] | apply ICCID [ID [--locked]] | current" >&2
+    echo "usage: sim-profiles check [--now] [--trigger NAME] | apply ICCID|fallback [ID [--locked]] | current" >&2
     exit 2
     ;;
 esac

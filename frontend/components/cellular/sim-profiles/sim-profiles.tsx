@@ -8,6 +8,7 @@ import {
   CardSimIcon,
   CheckCircle2Icon,
   CopyPlusIcon,
+  LifeBuoyIcon,
   MinusCircleIcon,
   PencilIcon,
   PlayIcon,
@@ -55,6 +56,7 @@ import {
   type ProfileDraft,
 } from "@/components/cellular/sim-profiles/profile-form-dialog";
 import {
+  FALLBACK_ID,
   useProfileApply,
   useSimProfiles,
   type ApplyState,
@@ -145,7 +147,12 @@ export default function SimProfilesComponent() {
   const { t } = useTranslation("sim-profiles");
   const sp = useSimProfiles();
   const applier = useProfileApply(() => sp.refresh());
-  const [form, setForm] = useState<{ key: number; initial: ProfileDraft; editing?: string } | null>(null);
+  const [form, setForm] = useState<{
+    key: number;
+    initial: ProfileDraft;
+    editing?: string;
+    fallback?: boolean;
+  } | null>(null);
   const [toDelete, setToDelete] = useState<SimProfile | null>(null);
   const [toApply, setToApply] = useState<SimProfile | null>(null);
 
@@ -153,11 +160,24 @@ export default function SimProfilesComponent() {
   const active = data?.active ?? null;
   const activeIccid = active?.simReady ? active.iccid : "";
   const activeProfile = data?.profiles.find((p) => p.iccid === activeIccid) ?? null;
+  const fallback = data?.fallback ?? null;
+  /** The active SIM has no profile of its own and gets the fallback. */
+  const usesFallback = !!activeIccid && !activeProfile && !!fallback;
   const last = data?.lastApply ?? null;
   const profiles = [...(data?.profiles ?? [])].sort((a, b) => a.name.localeCompare(b.name));
 
   const openForm = (initial: ProfileDraft, editing?: string) =>
     setForm({ key: Date.now(), initial, editing });
+
+  const openFallbackForm = () =>
+    setForm({
+      key: Date.now(),
+      initial: fallback
+        ? { ...fallback }
+        : { ...emptyDraft(FALLBACK_ID), name: t("fallback.default_name"), apn: data?.current?.apn ?? "" },
+      editing: fallback ? FALLBACK_ID : undefined,
+      fallback: true,
+    });
 
   const fromCurrent = () => {
     const cur = data?.current;
@@ -251,6 +271,11 @@ export default function SimProfilesComponent() {
                     <CheckCircle2Icon className="size-3" />
                     {activeProfile.name}
                   </Badge>
+                ) : usesFallback ? (
+                  <Badge variant="outline" className={BADGE.warning}>
+                    <LifeBuoyIcon className="size-3" />
+                    {t("active.fallback_profile", { name: fallback!.name })}
+                  </Badge>
                 ) : (
                   <Badge variant="outline" className={BADGE.muted}>
                     <MinusCircleIcon className="size-3" />
@@ -284,10 +309,18 @@ export default function SimProfilesComponent() {
               </Button>
             </>
           ) : (
-            <Button onClick={fromCurrent} disabled={!activeIccid}>
-              <CopyPlusIcon />
-              {t("active.create_from_current")}
-            </Button>
+            <>
+              <Button variant={usesFallback ? "outline" : "default"} onClick={fromCurrent} disabled={!activeIccid}>
+                <CopyPlusIcon />
+                {t("active.create_from_current")}
+              </Button>
+              {usesFallback && (
+                <Button onClick={() => setToApply(fallback)} disabled={busy || !data?.installed}>
+                  <PlayIcon />
+                  {t("active.apply_fallback")}
+                </Button>
+              )}
+            </>
           )}
         </CardFooter>
       </Card>
@@ -320,7 +353,10 @@ export default function SimProfilesComponent() {
           ) : (
             <div className="divide-y rounded-lg border px-4">
               <Row label={t("last_apply.profile")}>
-                {last.name || "—"} <span className="text-muted-foreground font-mono text-xs">{shortIccid(last.iccid)}</span>
+                {last.name || "—"}{" "}
+                <span className="text-muted-foreground font-mono text-xs">
+                  {last.iccid === FALLBACK_ID ? t("fallback.short") : shortIccid(last.iccid)}
+                </span>
               </Row>
               <Row label={t("last_apply.why")}>
                 {TRIGGERS.has(last.trigger) ? t(`last_apply.triggers.${last.trigger}`) : last.trigger}
@@ -341,6 +377,66 @@ export default function SimProfilesComponent() {
                 </Row>
               ))}
               {last.error && <p className="text-destructive py-2 text-xs">{last.error}</p>}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="@container/card @3xl/main:col-span-2">
+        <CardHeader>
+          <CardTitle>{t("fallback.title")}</CardTitle>
+          <CardDescription>{t("fallback.description")}</CardDescription>
+          <CardAction>
+            {fallback ? (
+              <div className="flex gap-1">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label={t("fallback.edit_aria")}
+                  onClick={openFallbackForm}
+                >
+                  <PencilIcon />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label={t("fallback.delete_aria")}
+                  onClick={() => setToDelete(fallback)}
+                >
+                  <Trash2Icon />
+                </Button>
+              </div>
+            ) : (
+              <Button variant="outline" onClick={openFallbackForm} disabled={!data}>
+                <PlusIcon />
+                {t("fallback.add")}
+              </Button>
+            )}
+          </CardAction>
+        </CardHeader>
+        <CardContent>
+          {!data ? (
+            <Skeleton className="h-5 w-full" />
+          ) : fallback ? (
+            <div className="divide-y rounded-lg border px-4">
+              <Row label={t("form.name")}>
+                <span className="inline-flex items-center gap-2">
+                  {fallback.name}
+                  {usesFallback && (
+                    <Badge variant="outline" className={BADGE.success}>
+                      <CheckCircle2Icon className="size-3" />
+                      {t("list.active_badge")}
+                    </Badge>
+                  )}
+                </span>
+              </Row>
+              <Row label="APN">{apnText(t, fallback.apn, fallback.pdpType)}</Row>
+              <Row label="TTL">{ttlText(t, fallback.ttl)}</Row>
+            </div>
+          ) : (
+            <div className="flex items-start gap-3 rounded-lg border border-dashed px-4 py-3">
+              <LifeBuoyIcon className="text-muted-foreground mt-0.5 size-5 shrink-0" />
+              <p className="text-muted-foreground text-sm">{t("fallback.empty")}</p>
             </div>
           )}
         </CardContent>
@@ -464,6 +560,7 @@ export default function SimProfilesComponent() {
           initial={form.initial}
           editing={form.editing}
           activeIccid={activeIccid || undefined}
+          fallback={form.fallback}
           onSave={async (draft, previous) => {
             const result = await sp.save(draft, previous);
             if (result.ok) toast.success(t("toast.saved", { name: draft.name }));
@@ -476,7 +573,11 @@ export default function SimProfilesComponent() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("delete_dialog.title", { name: toDelete?.name })}</AlertDialogTitle>
-            <AlertDialogDescription>{t("delete_dialog.description")}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {toDelete?.iccid === FALLBACK_ID
+                ? t("delete_dialog.description_fallback")
+                : t("delete_dialog.description")}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel>
@@ -492,7 +593,9 @@ export default function SimProfilesComponent() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t("apply_dialog.title", { name: toApply?.name })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {toApply && activeIccid && toApply.iccid !== activeIccid
+              {toApply?.iccid === FALLBACK_ID
+                ? t("apply_dialog.fallback", { active: shortIccid(activeIccid) })
+                : toApply && activeIccid && toApply.iccid !== activeIccid
                 ? t("apply_dialog.other_sim", {
                     profile: shortIccid(toApply.iccid),
                     active: shortIccid(activeIccid),

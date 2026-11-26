@@ -533,6 +533,17 @@ TTL/HL override for one SIM, keyed by its ICCID. Profiles are edited on the
 `/data/simpleadmin/sim-profiles/<ICCID>.conf` (`NAME`, `APN`, `PDP_TYPE`,
 `TTL`; an empty `APN` or `TTL` leaves that setting alone).
 
+A SIM without a profile of its own gets the **fallback profile**
+(`fallback.conf` next to the others, same keys, edited in the *Fallback
+Profile* card of the same page) when there is one; with no fallback either,
+its settings are left as they are. This matters on this modem: a slot
+switch (`AT^SWITCH_SLOT`) leaves profile 1 with an empty APN, so a SIM
+nobody wrote a profile for comes back registered but without data, and the
+connection watchdog then restarts the radio to no avail (seen on 2026-11-26
+with a second SIM in slot 1). `sim-profiles current` reports which profile
+the active SIM gets (`PROFILE=sim|fallback|none`), and in the apply status
+the profile is an ICCID or `fallback`.
+
 `sim-profiles.timer` runs `/opt/scripts/sim-profiles/sim-profiles check`
 every 30 seconds: it reads the ICCID (`AT+ICCID`) and, when it differs from
 the last one seen (`.state` next to the profiles, so a reboot with the same

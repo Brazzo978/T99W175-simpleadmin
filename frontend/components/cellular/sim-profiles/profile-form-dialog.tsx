@@ -32,10 +32,10 @@ type Errors = Partial<Record<keyof ProfileDraft | "form", string>>;
 const NAME_RE = /^[A-Za-z0-9 ._()+-]{1,32}$/;
 const ICCID_RE = /^[0-9]{18,22}$/;
 
-function validate(d: ProfileDraft): Errors {
+function validate(d: ProfileDraft, fallback: boolean): Errors {
   const e: Errors = {};
   if (!NAME_RE.test(d.name.trim())) e.name = "form.errors.name";
-  if (!ICCID_RE.test(d.iccid)) e.iccid = "form.errors.iccid";
+  if (!fallback && !ICCID_RE.test(d.iccid)) e.iccid = "form.errors.iccid";
   if (d.apn && !isValidApn(d.apn)) e.apn = "form.errors.apn";
   if (d.ttl !== "" && !(/^\d{1,3}$/.test(d.ttl) && Number(d.ttl) <= 255)) e.ttl = "form.errors.ttl";
   if (!d.apn && d.ttl === "") e.form = "form.errors.form";
@@ -46,7 +46,8 @@ const PDP_LABELS: Record<PdpType, string> = { IP: "IPv4", IPV6: "IPv6", IPV4V6: 
 
 /**
  * New or edited profile. Mounted with a key per opening, so the fields start
- * from `initial` every time.
+ * from `initial` every time. With `fallback` it edits the fallback profile,
+ * which has no ICCID.
  */
 export function ProfileFormDialog({
   open,
@@ -54,6 +55,7 @@ export function ProfileFormDialog({
   initial,
   editing,
   activeIccid,
+  fallback = false,
   onSave,
 }: {
   open: boolean;
@@ -62,6 +64,7 @@ export function ProfileFormDialog({
   /** ICCID of the profile being edited; undefined for a new one */
   editing?: string;
   activeIccid?: string;
+  fallback?: boolean;
   onSave: (draft: ProfileDraft, previousIccid?: string) => Promise<ProfileResult>;
 }) {
   const { t } = useTranslation("sim-profiles");
@@ -70,11 +73,11 @@ export function ProfileFormDialog({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const { saved, markSaved } = useSaveFlash(900);
-  const errors = showErrors ? validate(draft) : {};
+  const errors = showErrors ? validate(draft, fallback) : {};
   const update = (patch: Partial<ProfileDraft>) => setDraft({ ...draft, ...patch });
 
   const handleSave = async () => {
-    const found = validate(draft);
+    const found = validate(draft, fallback);
     if (Object.keys(found).length) {
       setShowErrors(true);
       return;
@@ -95,8 +98,12 @@ export function ProfileFormDialog({
     <Dialog open={open} onOpenChange={(o) => !isSaving && onOpenChange(o)}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{editing ? t("form.title_edit") : t("form.title_new")}</DialogTitle>
-          <DialogDescription>{t("form.description")}</DialogDescription>
+          <DialogTitle>
+            {fallback ? t("form.title_fallback") : editing ? t("form.title_edit") : t("form.title_new")}
+          </DialogTitle>
+          <DialogDescription>
+            {fallback ? t("form.description_fallback") : t("form.description")}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="@container/card grid gap-4">
@@ -110,33 +117,35 @@ export function ProfileFormDialog({
             />
             {errors.name && <FieldError>{t(errors.name)}</FieldError>}
           </Field>
-          <Field data-invalid={!!errors.iccid}>
-            <FieldLabel htmlFor="sp-iccid">ICCID</FieldLabel>
-            <div className="flex gap-2">
-              <Input
-                id="sp-iccid"
-                inputMode="numeric"
-                className="font-mono"
-                value={draft.iccid}
-                aria-invalid={!!errors.iccid}
-                onChange={(e) => update({ iccid: e.target.value.replace(/\D/g, "") })}
-              />
-              {activeIccid && draft.iccid !== activeIccid && (
-                <Button
-                  variant="outline"
-                  className="text-foreground"
-                  onClick={() => update({ iccid: activeIccid })}
-                >
-                  {t("form.active_sim")}
-                </Button>
+          {!fallback && (
+            <Field data-invalid={!!errors.iccid}>
+              <FieldLabel htmlFor="sp-iccid">ICCID</FieldLabel>
+              <div className="flex gap-2">
+                <Input
+                  id="sp-iccid"
+                  inputMode="numeric"
+                  className="font-mono"
+                  value={draft.iccid}
+                  aria-invalid={!!errors.iccid}
+                  onChange={(e) => update({ iccid: e.target.value.replace(/\D/g, "") })}
+                />
+                {activeIccid && draft.iccid !== activeIccid && (
+                  <Button
+                    variant="outline"
+                    className="text-foreground"
+                    onClick={() => update({ iccid: activeIccid })}
+                  >
+                    {t("form.active_sim")}
+                  </Button>
+                )}
+              </div>
+              {errors.iccid ? (
+                <FieldError>{t(errors.iccid)}</FieldError>
+              ) : (
+                <FieldDescription>{t("form.iccid_hint")}</FieldDescription>
               )}
-            </div>
-            {errors.iccid ? (
-              <FieldError>{t(errors.iccid)}</FieldError>
-            ) : (
-              <FieldDescription>{t("form.iccid_hint")}</FieldDescription>
-            )}
-          </Field>
+            </Field>
+          )}
           <div className="grid grid-cols-1 gap-4 @sm/card:grid-cols-[2fr_1fr]">
             <Field data-invalid={!!errors.apn}>
               <FieldLabel htmlFor="sp-apn">APN</FieldLabel>

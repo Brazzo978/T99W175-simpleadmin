@@ -31,7 +31,9 @@
     "ttl_now": "TTL now",
     "edit": "Edit Profile",
     "apply_now": "Apply Now",
-    "create_from_current": "Create from Current Settings"
+    "create_from_current": "Create from Current Settings",
+    "fallback_profile": "Fallback: {{name}}",
+    "apply_fallback": "Apply Fallback Now"
   },
   "last_apply": {
     "title": "Last Apply",
@@ -54,6 +56,16 @@
       "skipped": "skipped"
     }
   },
+  "fallback": {
+    "title": "Fallback Profile",
+    "description": "Applied to every SIM without a profile of its own when it becomes the active one. On this modem a slot switch leaves the APN empty: without a fallback, such a SIM attaches but gets no data.",
+    "add": "Set Up Fallback",
+    "edit_aria": "Edit the fallback profile",
+    "delete_aria": "Delete the fallback profile",
+    "empty": "No fallback profile: a SIM without its own profile keeps whatever settings the modem gives it.",
+    "default_name": "Fallback",
+    "short": "fallback"
+  },
   "list": {
     "title": "Profiles",
     "description": "One per SIM, keyed by ICCID and kept in /data/simpleadmin/sim-profiles across updates.",
@@ -73,12 +85,14 @@
   "delete_dialog": {
     "title": "Delete “{{name}}”?",
     "description": "The modem keeps its current APN and TTL; the SIM simply gets no profile the next time it becomes active.",
-    "confirm": "Delete"
+    "confirm": "Delete",
+    "description_fallback": "From the next SIM change, a SIM without its own profile keeps the settings the modem gives it. The active SIM keeps its current APN and TTL."
   },
   "apply_dialog": {
     "title": "Apply “{{name}}” now?",
     "other_sim": "This profile belongs to another SIM ({{profile}}): its settings go to the active one ({{active}}). ",
-    "description": "When the APN changes, the radio restarts to attach with it and the connection drops for 10 to 20 seconds. The TTL changes at once."
+    "description": "When the APN changes, the radio restarts to attach with it and the connection drops for 10 to 20 seconds. The TTL changes at once.",
+    "fallback": "The fallback settings go to the active SIM ({{active}}). "
   },
   "form": {
     "title_new": "New Profile",
@@ -98,7 +112,9 @@
       "apn": "Letters, digits, dot, dash and underscore, at most 63",
       "ttl": "0 to 255, or empty",
       "form": "Set an APN, a TTL, or both."
-    }
+    },
+    "title_fallback": "Fallback Profile",
+    "description_fallback": "Applied by itself to every SIM that has no profile of its own. Empty fields leave that setting as it is."
   },
   "progress": {
     "title": "Applying Profile",

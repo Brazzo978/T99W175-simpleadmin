@@ -31,7 +31,9 @@
     "ttl_now": "TTL attuale",
     "edit": "Modifica profilo",
     "apply_now": "Applica ora",
-    "create_from_current": "Crea dalle impostazioni attuali"
+    "create_from_current": "Crea dalle impostazioni attuali",
+    "fallback_profile": "Fallback: {{name}}",
+    "apply_fallback": "Applica il fallback ora"
   },
   "last_apply": {
     "title": "Ultima applicazione",
@@ -54,6 +56,16 @@
       "skipped": "saltato"
     }
   },
+  "fallback": {
+    "title": "Profilo di fallback",
+    "description": "Si applica a ogni SIM senza un profilo suo quando diventa la SIM attiva. Su questo modem un cambio di slot lascia l'APN vuoto: senza fallback una SIM così si registra ma resta senza dati.",
+    "add": "Imposta il fallback",
+    "edit_aria": "Modifica il profilo di fallback",
+    "delete_aria": "Elimina il profilo di fallback",
+    "empty": "Nessun profilo di fallback: una SIM senza profilo suo resta con le impostazioni che le dà il modem.",
+    "default_name": "Fallback",
+    "short": "fallback"
+  },
   "list": {
     "title": "Profili",
     "description": "Uno per SIM, identificato dall'ICCID e conservato in /data/simpleadmin/sim-profiles tra un aggiornamento e l'altro.",
@@ -73,12 +85,14 @@
   "delete_dialog": {
     "title": "Eliminare “{{name}}”?",
     "description": "Il modem mantiene APN e TTL attuali; la SIM semplicemente non riceverà alcun profilo la prossima volta che diventa attiva.",
-    "confirm": "Elimina"
+    "confirm": "Elimina",
+    "description_fallback": "Dal prossimo cambio di SIM, una SIM senza profilo suo resta con le impostazioni che le dà il modem. La SIM attiva tiene APN e TTL attuali."
   },
   "apply_dialog": {
     "title": "Applicare “{{name}}” ora?",
     "other_sim": "Questo profilo appartiene a un'altra SIM ({{profile}}): le sue impostazioni vanno a quella attiva ({{active}}). ",
-    "description": "Se l'APN cambia, la radio si riavvia per agganciarsi con il nuovo APN e la connessione cade per 10-20 secondi. Il TTL cambia subito."
+    "description": "Se l'APN cambia, la radio si riavvia per agganciarsi con il nuovo APN e la connessione cade per 10-20 secondi. Il TTL cambia subito.",
+    "fallback": "Le impostazioni del fallback vanno alla SIM attiva ({{active}}). "
   },
   "form": {
     "title_new": "Nuovo profilo",
@@ -98,7 +112,9 @@
       "apn": "Lettere, cifre, punto, trattino e trattino basso, al massimo 63",
       "ttl": "Da 0 a 255, oppure vuoto",
       "form": "Imposta un APN, un TTL o entrambi."
-    }
+    },
+    "title_fallback": "Profilo di fallback",
+    "description_fallback": "Si applica da solo a ogni SIM che non ha un profilo suo. I campi vuoti lasciano l'impostazione com'è."
   },
   "progress": {
     "title": "Applicazione del profilo",

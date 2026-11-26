@@ -10,17 +10,22 @@ import type { PdpType } from "@/lib/radio-at";
 // =============================================================================
 // useSimProfiles / useProfileApply — per-SIM profiles (cgi-bin/sim_profiles)
 // =============================================================================
-// GET                the profiles, the active SIM with its settings, last apply
+// GET                the profiles, the fallback profile, the active SIM with
+//                    its settings and the profile it gets, last apply
 // GET ?status=1      progress of the running or last apply
 // POST {action}      save | delete | apply (apply runs in the background on the
-//                    modem: /opt/scripts/sim-profiles/sim-profiles apply)
+//                    modem: /opt/scripts/sim-profiles/sim-profiles apply);
+//                    "iccid" is an ICCID or FALLBACK_ID
 // =============================================================================
 
 const ENDPOINT = "/cgi-bin/sim_profiles";
 const POLL_MS = 1000;
 
+/** The key of the fallback profile, which a SIM without its own one gets. */
+export const FALLBACK_ID = "fallback";
+
 export interface SimProfile {
-  /** Digits only, the key of the profile */
+  /** Digits only, the key of the profile; FALLBACK_ID for the fallback */
   iccid: string;
   name: string;
   /** Empty: the APN is left as it is */
@@ -36,6 +41,8 @@ export interface ActiveSim {
   iccid: string;
   slot: number;
   simReady: boolean;
+  /** The profile this SIM gets: its own, the fallback, or none */
+  profile?: "sim" | "fallback" | "none";
 }
 
 export interface CurrentSettings {
@@ -67,6 +74,8 @@ export interface SimProfilesData {
   active: ActiveSim | null;
   current: CurrentSettings | null;
   profiles: SimProfile[];
+  /** Applied to every SIM without its own profile; null when not set */
+  fallback: SimProfile | null;
   lastApply: ApplyState | null;
 }
 
@@ -126,6 +135,7 @@ export function useSimProfiles() {
         active: json.active ?? null,
         current: json.current ?? null,
         profiles: Array.isArray(json.profiles) ? json.profiles : [],
+        fallback: json.fallback?.iccid === FALLBACK_ID ? json.fallback : null,
         lastApply: json.lastApply?.id ? json.lastApply : null,
       });
       setError(null);

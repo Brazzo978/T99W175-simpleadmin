@@ -109,8 +109,22 @@ Applied automatically when the ICCID changes (decided 2026-10-19).
 - [x] Merged on `Beta`
 - [x] Installed; create, apply unchanged (both steps "Unchanged"), TTL
       apply to 64 and back to off, delete: all verified on the modem
-- [ ] APN/PDP apply (CFUN=4/1) and restore
-- [ ] Automatic apply on a SIM change: needs your OK (SIM switch)
+- [x] APN/PDP apply (CFUN=4/1) and restore: on 2026-11-26, profiles for
+      a Wind SIM (slot 1) and a Very eSIM (slot 2), `internet.wind`; the
+      slot switch left profile 1 empty both ways and the profile put
+      `internet.wind` back with one radio restart (online in ~20 s)
+- [x] Automatic apply on a SIM change: `check --now` right after
+      `AT^SWITCH_SLOT`, both directions (2026-11-26)
+- [x] Fallback profile (`fallback.conf`) for a SIM without its own: script
+      (`resolve_profile`, `apply fallback`, `current` reports `PROFILE`),
+      CGI (`fallback` as the profile id, `fallback` and `active.profile` in
+      GET), SIM Profiles page (Fallback Profile card, badge on the active
+      SIM, form without ICCID), en/it. Checked against a fake modem
+      (stubbed `atcli_smd8`): no fallback, fallback after a slot switch,
+      `--now`, own profile first, manual apply, bad references; CGI save,
+      delete, apply and GET with a fake session
+- [ ] Fallback profile installed and checked on the modem (a SIM without a
+      profile after a slot switch gets the fallback APN)
 - [ ] Check that the operator profile (MBN) does not rewrite profile 1
       after an apply
 

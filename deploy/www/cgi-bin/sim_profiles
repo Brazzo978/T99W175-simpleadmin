@@ -1,10 +1,13 @@
 #!/bin/bash
 # Per-SIM profiles: APN, PDP type and TTL/HL keyed by ICCID, applied by
-# /opt/scripts/sim-profiles/sim-profiles when the active SIM changes.
-#   GET               the profiles, the active SIM with its current settings,
-#                     and the last apply
+# /opt/scripts/sim-profiles/sim-profiles when the active SIM changes. A SIM
+# without a profile of its own gets the fallback profile (fallback.conf),
+# when there is one.
+#   GET               the profiles, the fallback profile (or null), the
+#                     active SIM with its current settings and the profile it
+#                     gets ("profile": sim, fallback or none), the last apply
 #   GET ?status=1     progress of the running or last apply
-#   POST (admin)      JSON, one of
+#   POST (admin)      JSON, one of ("iccid" is an ICCID or "fallback")
 #     {"action":"save","iccid":"...","previousIccid":"...","name":"...",
 #      "apn":"...","pdpType":"IP|IPV6|IPV4V6","ttl":"0-255 or empty"}
 #     {"action":"delete","iccid":"..."}
@@ -40,6 +43,11 @@ valid_iccid() {
     [[ "$1" =~ ^[0-9]{18,22}$ ]]
 }
 
+# A profile is named by an ICCID or by "fallback".
+valid_ref() {
+    [ "$1" = "fallback" ] || valid_iccid "$1"
+}
+
 # The apply status is JSON the script writes; anything else reads as none.
 last_apply() {
     local status=""
@@ -51,24 +59,38 @@ last_apply() {
     fi
 }
 
+# profile_json FILE ID: one profile as JSON.
+profile_json() {
+    local ttl updated
+    ttl="$(kv "$1" TTL)"
+    [[ "$ttl" =~ ^[0-9]{0,3}$ ]] || ttl=""
+    updated="$(kv "$1" UPDATED)"
+    [[ "$updated" =~ ^[0-9]+$ ]] || updated=0
+    printf '{"iccid":"%s","name":"%s","apn":"%s","pdpType":"%s","ttl":"%s","updated":%s}' \
+        "$2" "$(json_escape "$(kv "$1" NAME)")" "$(json_escape "$(kv "$1" APN)")" \
+        "$(json_escape "$(kv "$1" PDP_TYPE)")" "$ttl" "$updated"
+}
+
 profiles_json() {
-    local f iccid ttl updated first=1
+    local f iccid first=1
     printf '['
     for f in "$DIR"/*.conf; do
         [ -f "$f" ] || continue
         iccid="$(basename "$f" .conf)"
         valid_iccid "$iccid" || continue
-        ttl="$(kv "$f" TTL)"
-        [[ "$ttl" =~ ^[0-9]{0,3}$ ]] || ttl=""
-        updated="$(kv "$f" UPDATED)"
-        [[ "$updated" =~ ^[0-9]+$ ]] || updated=0
         [ "$first" = 1 ] || printf ','
         first=0
-        printf '{"iccid":"%s","name":"%s","apn":"%s","pdpType":"%s","ttl":"%s","updated":%s}' \
-            "$iccid" "$(json_escape "$(kv "$f" NAME)")" "$(json_escape "$(kv "$f" APN)")" \
-            "$(json_escape "$(kv "$f" PDP_TYPE)")" "$ttl" "$updated"
+        profile_json "$f" "$iccid"
     done
     printf ']'
+}
+
+fallback_json() {
+    if [ -f "$DIR/fallback.conf" ]; then
+        profile_json "$DIR/fallback.conf" fallback
+    else
+        printf 'null'
+    fi
 }
 
 post_str() {
@@ -95,17 +117,31 @@ case "${REQUEST_METHOD:-GET}" in
             apn="$(printf '%s\n' "$settings" | sed -n 's/^APN=//p')"
             pdp="$(printf '%s\n' "$settings" | sed -n 's/^PDP_TYPE=//p')"
             ttl="$(printf '%s\n' "$settings" | sed -n 's/^TTL=//p')"
+            profile="$(printf '%s\n' "$settings" | sed -n 's/^PROFILE=//p')"
             [[ "$slot" =~ ^[12]$ ]] || slot=0
             [[ "$ttl" =~ ^[0-9]{1,3}$ ]] || ttl=0
+            # An older sim-profiles has no PROFILE line: tell from the files.
+            case "$profile" in
+                sim|fallback|none) ;;
+                *)
+                    if valid_iccid "$iccid" && [ -f "$DIR/$iccid.conf" ]; then
+                        profile=sim
+                    elif valid_iccid "$iccid" && [ -f "$DIR/fallback.conf" ]; then
+                        profile=fallback
+                    else
+                        profile=none
+                    fi
+                    ;;
+            esac
             if valid_iccid "$iccid"; then
-                active="{\"iccid\":\"$iccid\",\"slot\":$slot,\"simReady\":true}"
+                active="{\"iccid\":\"$iccid\",\"slot\":$slot,\"simReady\":true,\"profile\":\"$profile\"}"
             else
-                active="{\"iccid\":\"\",\"slot\":$slot,\"simReady\":false}"
+                active="{\"iccid\":\"\",\"slot\":$slot,\"simReady\":false,\"profile\":\"none\"}"
             fi
             current="{\"apn\":\"$(json_escape "$apn")\",\"pdpType\":\"$(json_escape "$pdp")\",\"ttl\":$ttl}"
         fi
 
-        send_json_response 200 "{\"success\":true,\"installed\":$installed,\"active\":$active,\"current\":$current,\"profiles\":$(profiles_json),\"lastApply\":$(last_apply)}"
+        send_json_response 200 "{\"success\":true,\"installed\":$installed,\"active\":$active,\"current\":$current,\"profiles\":$(profiles_json),\"fallback\":$(fallback_json),\"lastApply\":$(last_apply)}"
         ;;
 
     POST)
@@ -119,7 +155,7 @@ case "${REQUEST_METHOD:-GET}" in
         fi
         action="$(post_str action)"
         iccid="$(post_str iccid)"
-        valid_iccid "$iccid" || fail 400 "The ICCID is 18 to 22 digits"
+        valid_ref "$iccid" || fail 400 "The ICCID is 18 to 22 digits"
 
         case "$action" in
             save)
@@ -149,19 +185,25 @@ case "${REQUEST_METHOD:-GET}" in
                 printf 'NAME=%s\nAPN=%s\nPDP_TYPE=%s\nTTL=%s\nUPDATED=%s\n' \
                     "$name" "$apn" "$pdp" "$ttl" "$(date +%s)" > "$DIR/$iccid.conf.tmp"
                 mv -f "$DIR/$iccid.conf.tmp" "$DIR/$iccid.conf"
-                if [ -n "$previous" ] && [ "$previous" != "$iccid" ] && valid_iccid "$previous"; then
+                # Renaming moves an ICCID profile; the fallback has no ICCID.
+                if [ -n "$previous" ] && [ "$previous" != "$iccid" ] &&
+                    valid_iccid "$previous" && valid_iccid "$iccid"; then
                     rm -f "$DIR/$previous.conf"
                 fi
-                send_json_response 200 "{\"success\":true,\"profiles\":$(profiles_json)}"
+                send_json_response 200 "{\"success\":true,\"profiles\":$(profiles_json),\"fallback\":$(fallback_json)}"
                 ;;
             delete)
                 rm -f "$DIR/$iccid.conf"
-                send_json_response 200 "{\"success\":true,\"profiles\":$(profiles_json)}"
+                send_json_response 200 "{\"success\":true,\"profiles\":$(profiles_json),\"fallback\":$(fallback_json)}"
                 ;;
             apply)
                 [ -x "$SIM_PROFILES" ] ||
                     fail 503 "sim-profiles is not installed: run install.sh without --onlywww"
-                [ -f "$DIR/$iccid.conf" ] || fail 404 "No profile for this ICCID"
+                if [ "$iccid" = "fallback" ]; then
+                    [ -f "$DIR/fallback.conf" ] || fail 404 "No fallback profile"
+                else
+                    [ -f "$DIR/$iccid.conf" ] || fail 404 "No profile for this ICCID"
+                fi
                 # The lock is taken here and inherited by the worker on fd 9,
                 # so two requests can never both start a run.
                 exec 9>"$LOCK_FILE"
