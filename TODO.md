@@ -137,8 +137,11 @@ Applied automatically when the ICCID changes (decided 2026-10-19).
       the APN reset; Cellular Settings is radio only with a link card; the
       TTL on Local Network is read only with a link. CGI `check` action
       tested with a fake session
-- [ ] Slot switch from the SIM & APN page checked live (needs a slot
-      switch on the modem: the backup LTE drops for about a minute)
+- [x] Slot switch from the SIM & APN page checked live (2026-11-26): to
+      SIM 2 and back, both ways the CGI's `check --now` applied the profile
+      at once (trigger `slot_switch`, ~20 s with one radio restart), the
+      watchdog paused meanwhile and came back online, the page showed the
+      new slot and the apply
 - [ ] Check that the operator profile (MBN) does not rewrite profile 1
       after an apply
 
