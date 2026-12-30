@@ -166,8 +166,8 @@ Identifiers (IMEI, IMSI, ICCID, cell ID, MAC and WAN addresses) are masked.
   with SSH access as `root` by key.
 - A Linux workstation with `bash`, `ssh`, `tar`, `gzip` and GNU `find`
   (the installer uses `find -printf`).
-- Nothing to build: the web front-end (`deploy/www-nextjs`), `system_bridge`
-  and `ra-guard` are versioned. Node.js 20+ is needed only to change the
+- Nothing to build: the web front-end (`deploy/www-nextjs`), `system_bridge`,
+  `ra-guard` and Dropbear are versioned. Node.js 20+ is needed only to change the
   front-end (`frontend/build.sh`). `diag_bridge` comes from the
   `T99W175-diag-json-bridge` repository checked out next to this one
   (`deploy/diag_bridge/README.md`); without it the install goes on and the
@@ -215,9 +215,9 @@ the installer before anything is copied.
    replaces every text asset with its gzip copy (busybox httpd serves
    `file.gz` for `file` to browsers that accept gzip); `.html` pages keep the
    original too, for the requests that ask for identity.
-3. Adds `diag_bridge` (from the bridge repository), `system_bridge` and
-   `ra-guard`, warning when a binary is missing or older than its sources, and checks
-   that every module folder is there.
+3. Adds `diag_bridge` (from the bridge repository), `system_bridge`,
+   `ra-guard` and Dropbear, warning when a binary is missing or older than
+   its sources, and checks that every module folder is there.
 4. Identifies the target without the AT channel (hostname `sdxprairie`,
    SDX55 SoC, Foxconn `fxdiag`, `/WEBSERVER`) and refuses anything else.
 5. Copies the payload to `/tmp/simpleadmin-install` on the modem, runs
@@ -257,11 +257,18 @@ In this order; each step reports `unchanged` when there is nothing to do.
 7. **AT client**: `/usr/bin/atcli_smd8` becomes a link to `system_bridge`,
    the serialized AT client (the firmware's is kept as
    `/usr/bin/atcli_smd8.real` and put back if the new one does not answer).
-8. **Services**: `crontab`, `dhcp-guard.timer` (run once right away),
+8. **SSH server**: Dropbear in `/data/simpleadmin/bin/dropbearmulti`, once
+   it has run as a server on a loopback port, with `/usr/bin/dropbear`,
+   `dbclient`, `dropbearkey` and `scp` linked to it, and a drop-in that
+   starts it through a script falling back to the firmware's Dropbear and
+   keeps the open sessions across a restart; if the new server does not end
+   up on port 22, the links go back to the firmware's `/usr/bin/dropbearmulti`
+   (see "SSH server" below).
+9. **Services**: `crontab`, `dhcp-guard.timer` (run once right away),
    `sim-profiles.timer`, `ttl-override` (re-applies `/persist/ttlvalue`),
    `connection-watchdog` and `euicc` enabled or disabled as their
    configuration says.
-9. **Summary**: state of every unit and free space on `/` and `/data`.
+10. **Summary**: state of every unit and free space on `/` and `/data`.
 
 ### Manual install (web UI only)
 
@@ -293,6 +300,7 @@ deploy/
   sim-profiles/          applies the APN and TTL of the active SIM's profile
   dhcp-guard/            keeps stale passthrough leases out of the LAN DHCP
   ra-guard/              deprecates old IPv6 prefixes and routers on the LAN
+  dropbear/              current Dropbear SSH server, built from a pinned release
   tailscale/             not pushed: the UI downloads it from GitHub
 ```
 
@@ -315,6 +323,7 @@ installs are removed.
 | SIM profiles | `deploy/sim-profiles/` (`scripts/sim-profiles`, `systemd/sim-profiles.{service,timer}`) | `/opt/scripts/sim-profiles/sim-profiles`, run every 30 s by `sim-profiles.timer`; profiles in `/data/simpleadmin/sim-profiles` (see "SIM profiles" below) |
 | DHCP guard | `deploy/dhcp-guard/` | `/opt/scripts/dhcp-guard/dhcp-guard`, run every minute by `dhcp-guard.timer` (see below) |
 | IPv6 RA guard | `deploy/ra-guard/` (`src/`, `build.sh`, `bin/ra-guard`, `systemd/ra-guard.service`, `udev/99-bridge-no-snooping.rules`) | `/data/simpleadmin/bin/ra-guard` linked from `/usr/bin/ra-guard`, state in `/data/simpleadmin/ra-guard.state`, `ra-guard.service` (enabled), `/etc/udev/rules.d/99-bridge-no-snooping.rules` (see below) |
+| SSH server | `deploy/dropbear/` (`build.sh`, `bin/dropbearmulti`, `scripts/dropbear-start`, `systemd/dropbear.service.d/simpleadmin.conf`) | `/data/simpleadmin/bin/dropbearmulti` linked from `/usr/bin/{dropbear,dbclient,dropbearkey,scp}`, `/opt/scripts/dropbear/dropbear-start`, `/etc/systemd/system/dropbear.service.d/simpleadmin.conf`; the firmware's unit, init script and host keys are kept (see below) |
 | `modem_config` | `deploy/modem-config/scripts/modem_config` | `/data/simpleadmin/bin/modem_config`, linked from `/usr/bin` and `/usr/sbin`: run `modem_config` from an SSH console |
 
 ## 🖥 Web interface
@@ -675,6 +684,40 @@ Two more things keep IPv6 working towards the LAN hosts:
   answers for a permanent neighbor, so after a link bounce the router
   failed duplicate address detection on its own address and stayed
   without one (2026-10-19).
+
+## 🔐 SSH server
+
+The firmware ships Dropbear 2020.80, with six years of security fixes
+missing. `deploy/dropbear/build.sh` downloads the release pinned in it,
+checks its SHA-256 and builds a static `dropbearmulti` (server, `dbclient`,
+`dropbearkey`, `scp`) with the musl cross toolchain of the
+`T99W175-diag-json-bridge` checkout, using the bundled libtomcrypt and
+libtommath so each release brings its own crypto fixes. To move to a newer
+release, change `VERSION` and `SHA256` in the script and run it.
+
+The installer swaps the binary through the `/usr/bin` links and keeps the
+rest: `dropbear.service`, `/etc/initscripts/dropbear` (`-R -p <LAN IP>:22`),
+the host keys in `/systemrw/data/dropbear` and
+`/home/root/.ssh/authorized_keys`, so clients see the same host key. The
+firmware's `/usr/bin/dropbearmulti` stays too, as the fallback at three
+points:
+
+- a build is linked only after it has run as a server, with the firmware's
+  options and keys, on `127.0.0.1:2222`;
+- the drop-in starts the service through `/opt/scripts/dropbear/dropbear-start`,
+  which runs the firmware's init script and, if the build does not start,
+  the firmware's Dropbear, so even a reboot right after a bad install
+  leaves SSH on port 22;
+- when, after the restart, port 22 is not served by the new binary, the
+  installer puts the links back on the firmware's.
+
+The drop-in also sets `KillMode=process`, as OpenSSH's unit does, so a
+restart of the server does not close the open sessions (the installer's own
+among them), and `Restart=on-failure`, which the firmware's unit lacks, so a
+listener that dies is started again.
+
+`scp` is the classic protocol only: there is no SFTP server on the modem, so
+OpenSSH clients need `scp -O`.
 
 ## 🔧 Optional fix: persistent MAC for `eth0` / `bridge0`
 

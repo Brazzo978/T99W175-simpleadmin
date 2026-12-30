@@ -17,9 +17,14 @@
 #                                    cgi-bin/credentials.txt survive updates
 #   /data/simpleadmin/gui_toggle.key key of cgi-bin/gui_toggle, outside the
 #                                    web root (httpd serves all of it)
-#   /data/simpleadmin/{bin,lib}      diag_bridge, system_bridge, ra-guard, curl, jq, modem_config (UBIFS
-#                                    usrfs, the root filesystem has only a few
-#                                    MB free), reached through /usr/bin
+#   /data/simpleadmin/{bin,lib}      diag_bridge, system_bridge, ra-guard, curl, jq, modem_config,
+#                                    dropbearmulti (UBIFS usrfs, the root
+#                                    filesystem has only a few MB free),
+#                                    reached through /usr/bin
+#   /etc/systemd/system/dropbear.service.d, /opt/scripts/dropbear
+#                                    the firmware's SSH unit starts through
+#                                    dropbear-start (firmware Dropbear as the
+#                                    fallback) and keeps sessions on restart
 #   /opt/scripts, /etc/init.d        TTL, watchdog, SIM profiles and crontab
 #                                    scripts
 #   /data/simpleadmin/watchdog       watchdog rate limits, SIM failover state
@@ -526,6 +531,95 @@ elif [ -e /usr/bin/atcli_smd8.real ]; then
   warn "no system_bridge: firmware AT client restored"
 fi
 
+# ---------------------------------------------------------------- SSH
+# Dropbear from deploy/dropbear/build.sh replaces the firmware's 2020.80
+# through the /usr/bin links. The firmware's /usr/bin/dropbearmulti, unit
+# and init script are left in place; a drop-in starts the server through
+# dropbear-start, which falls back to the firmware's Dropbear, and keeps the
+# open sessions across a restart. A build is linked only once it has run as
+# a server, and the links go back to the firmware's when it does not serve
+# port 22.
+section "🔐 SSH server"
+DB_FW=/usr/bin/dropbearmulti
+DB="$BASE/bin/dropbearmulti"
+DB_LINKS="dropbear dbclient dropbearkey scp"
+db_point() {
+  for p in $DB_LINKS; do
+    link "$1" "/usr/bin/$p"
+  done
+}
+# Executable of the running listener ("<path> (deleted)" once replaced),
+# empty when there is none.
+db_running() {
+  readlink "/proc/$(cat /var/run/dropbear.pid 2>/dev/null)/exe" 2>/dev/null || true
+}
+# Port 22 is served by executable $1.
+db_up() {
+  sleep 2
+  netstat -ltn 2>/dev/null | grep -q ':22 ' && [ "$(db_running)" = "$1" ]
+}
+# Runs $1 as a server for a second, with the firmware's options and host
+# keys, on a loopback port: what -V alone does not prove.
+db_probe() {
+  pidf=/tmp/dropbear-probe.pid
+  rm -f "$pidf"
+  "$1" dropbear -P "$pidf" -R -p 127.0.0.1:2222 >/dev/null 2>&1 || return 1
+  sleep 1
+  rc=1
+  netstat -ltn 2>/dev/null | grep -q '127.0.0.1:2222 ' && rc=0
+  kill "$(cat "$pidf" 2>/dev/null)" 2>/dev/null || true
+  rm -f "$pidf"
+  return "$rc"
+}
+db_version() {
+  "$1" dropbear -V 2>&1 | head -1
+}
+mkdir -p /opt/scripts/dropbear /etc/systemd/system/dropbear.service.d
+install_file "$SRC/dropbear/scripts/dropbear-start" 755 \
+  /opt/scripts/dropbear/dropbear-start
+install_file "$SRC/dropbear/systemd/dropbear.service.d/simpleadmin.conf" 644 \
+  /etc/systemd/system/dropbear.service.d/simpleadmin.conf
+systemctl daemon-reload
+new="$SRC/dropbear/bin/dropbearmulti"
+if [ -f "$new" ]; then
+  if db_version "$new" | grep -q '^Dropbear' && db_probe "$new"; then
+    info "🧪 payload server starts ($(db_version "$new"))"
+    install_file "$new" 755 "$DB"
+  else
+    err "the dropbearmulti in the payload does not run as a server on this modem"
+  fi
+fi
+before="$(db_running)"
+if [ -x "$DB" ] && db_probe "$DB"; then
+  db_point "$DB"
+  if [ "$before" = "$DB" ]; then
+    info "🔐 $(db_version "$DB") already serving port 22"
+  else
+    systemctl restart dropbear 2>/dev/null || true
+    if db_up "$DB"; then
+      ok "🔐 $(db_version "$DB") on port 22 (was ${before:-none})"
+    else
+      err "the new SSH server did not come up: back to the firmware's"
+      db_point "$DB_FW"
+      systemctl restart dropbear 2>/dev/null || true
+      db_up "$DB_FW" && ok "🔐 firmware $(db_version "$DB_FW") on port 22" ||
+        err "no SSH server on port 22: reach the modem through adb"
+    fi
+  fi
+else
+  if [ -e "$DB" ]; then
+    err "$DB does not run as a server: the firmware's Dropbear takes over"
+  else
+    warn "no Dropbear build: the firmware's $(db_version "$DB_FW") stays"
+  fi
+  db_point "$DB_FW"
+  if [ "$before" != "$DB_FW" ]; then
+    systemctl restart dropbear 2>/dev/null || true
+    db_up "$DB_FW" && ok "🔐 firmware $(db_version "$DB_FW") on port 22" ||
+      err "no SSH server on port 22: reach the modem through adb"
+  fi
+fi
+
 # ---------------------------------------------------------------- services
 section "▶️  Services"
 systemctl daemon-reload
@@ -579,7 +673,7 @@ section "📋 Summary"
 # Flush to flash: the files are on disk before we say so, and UBIFS reports
 # the real free space only after write-back.
 sync
-for u in qcmap_httpd crontab dhcp-guard.timer sim-profiles.timer ttl-override connection-watchdog euicc diag_bridge system_bridge ra-guard; do
+for u in qcmap_httpd dropbear crontab dhcp-guard.timer sim-profiles.timer ttl-override connection-watchdog euicc diag_bridge system_bridge ra-guard; do
   en="$(systemctl is-enabled "$u" 2>/dev/null || true)"
   say "  $(printf '%-22s' "$u") $(printf '%-9s' "${en:--}") $(systemctl is-active "$u" 2>/dev/null || true)"
 done

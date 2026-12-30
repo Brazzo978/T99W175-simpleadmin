@@ -240,6 +240,13 @@ They send the same commands as the classic pages did.
       the flag goes to the login, About, credentials, Tailscale, Local
       Network, Cellular Settings, eSIM and the dashboard load; no console
       errors
+- [x] Dropbear 2026.95 replaces the firmware's 2020.80 (2026-12-30,
+      `deploy/dropbear`): key login, `scp -O` both ways, same host keys,
+      hybrid post-quantum key exchange; the fallback to the firmware's
+      Dropbear checked with a broken link, the listener restarted after a
+      SIGKILL, a second install changes nothing
+- [ ] Dropbear: root password login (only key login checked) and a start at
+      boot through `dropbear-start`
 
 ## Done on 2026-10-19 ✅
 - [x] Text assets installed gzip-only (web root 5.5 → 2 MB, rootfs 4.9 →

@@ -174,6 +174,17 @@ if [ "$SA_ONLY_WWW" = 0 ]; then
       warn "📡 $sb is missing: run deploy/$d/build.sh"
     fi
   done
+  # Dropbear is built here from a pinned release (deploy/dropbear/build.sh).
+  rm -f "$STAGE/dropbear/build.sh"
+  db=deploy/dropbear/bin/dropbearmulti
+  db_version="$(sed -n 's/^VERSION=//p' deploy/dropbear/build.sh)"
+  if [ ! -f "$db" ]; then
+    warn "🔐 $db is missing: run deploy/dropbear/build.sh (the modem keeps its SSH server)"
+  elif [ deploy/dropbear/build.sh -nt "$db" ]; then
+    warn "🔐 deploy/dropbear/build.sh is newer than the binary: run it (pinned $db_version)"
+  else
+    ok "🔐 dropbear $db_version"
+  fi
   for t in curl jq modem-config ttl crontab watchdog sim-profiles euicc persistent-mac dhcp-guard; do
     [ -d "$STAGE/$t" ] || die "module deploy/$t is missing"
   done

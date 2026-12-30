@@ -1,0 +1,10 @@
+#!/bin/sh
+# ExecStart of dropbear.service, set by the SimpleAdmin drop-in: runs the
+# firmware's init script, which starts /usr/bin/dropbear (the SimpleAdmin
+# build), and the firmware's own Dropbear when that does not start, so a
+# broken build never leaves the modem without SSH, after a reboot included.
+/etc/initscripts/dropbear && exit 0
+echo "SimpleAdmin Dropbear did not start: starting the firmware's" >&2
+IP=$(awk -F'[<>]' '/<APIPAddr>/ {print $3}' /etc/data/mobileap_cfg.xml)
+exec /usr/bin/dropbearmulti dropbear -P /var/run/dropbear.pid -R \
+  -p "${IP}:22" -b /etc/banner
