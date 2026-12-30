@@ -206,6 +206,10 @@ Done on 2026-10-20 after 13 h with every log subscribed.
 They send the same commands as the classic pages did.
 - [ ] SIM switch
 - [ ] SMS send and delete (also through `atcli_smd8 -p`, `cgi-bin/send_sms`)
+- [x] SMS inbox read in PDU mode (2026-12-30): with `AT+CSCS="UCS2"` text
+      mode printed senders and bodies as hex and dropped the headers of
+      long messages; 23 stored parts now read as 12 messages, accents and
+      senders right
 - [ ] IMEI write
 - [ ] Watchdog save
 - [ ] eSIM download

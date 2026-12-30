@@ -355,7 +355,7 @@ neither understands nor needs. Here the pages read the two WebSocket bridges
 | Cellular Settings | network mode, 5G NSA/SA (radio only; the SIM slot and the APN are on SIM & APN) | `^SLMODE`, `^NR5G_MODE` |
 | SIM & APN (`/cellular/sim-profiles`) | the active SIM and the slot switch (then `sim-profiles check --now`), APN and TTL per SIM (ICCID) and the fallback, last apply, apply with progress, reset of the APN to the operator default | `sim_profiles`, `^SWITCH_SLOT`, `^SLMODE`, `+CGDCONT` |
 | Band Locking / Cell Locking | LTE, NSA, SA bands; LTE and 5G SA cell locks | `^BAND_PREF_EXT`, `^LTE_LOCK`, `^NR5G_LOCK` |
-| SMS Center | inbox, send, delete | `+CMGL`, `send_sms` |
+| SMS Center | inbox (PDU mode, long messages merged), send, delete | `+CMGL=4`, `send_sms` |
 | eSIM | profiles, download (QR), notifications | euicc-client API |
 | Local Network | LAN, DHCP, DMZ, IP passthrough, WAN; the TTL read only (set per SIM on SIM & APN) | `network_settings`, `get_ttl_status` |
 | Connection Monitoring | live check results with captive portal warning, checks (ping, DNS, HTTP probe), latency of the last 24 hours, watchdog (detection, recovery tiers, limits), its status, recovery activity and log | WebSocket, `*_connection_config`, `connection_watchdog`, `watchdog_events`, `get_watchdog_log` |
