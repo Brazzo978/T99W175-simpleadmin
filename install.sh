@@ -84,6 +84,26 @@ REMOTE_DIR="/tmp/simpleadmin-install"
 
 echo "${C_W}🚀 SimpleAdmin installer → $TARGET${C_0}"
 
+# Whether the sources (files or directories) changed after OUT was built
+# from them: is_stale OUT SOURCE... A checkout or a pull rewrites the mtime
+# of every file it writes, so when both sides are committed and clean the
+# history decides (stale when the last commit of the sources is not in the
+# history of the last commit of OUT); with uncommitted changes on either
+# side, or outside git, the modification times do.
+is_stale() {
+  local out="$1" src_c out_c
+  shift
+  if git rev-parse --git-dir >/dev/null 2>&1 &&
+     git ls-files --error-unmatch -- "$out" >/dev/null 2>&1 &&
+     [ -z "$(git status --porcelain -- "$out" "$@")" ]; then
+    src_c="$(git log -1 --format=%H -- "$@")"
+    out_c="$(git log -1 --format=%H -- "$out")"
+    [ -n "$src_c" ] && ! git merge-base --is-ancestor "$src_c" "$out_c"
+  else
+    [ -n "$(find "$@" -newer "$out" -type f 2>/dev/null | head -1)" ]
+  fi
+}
+
 # ---------------------------------------------------------------- payload
 section "📦 Payload"
 VERSION="$(sed -n 's/^- Current-Version: `\(.*\)`.*/\1/p' VERSION.md)"
@@ -112,8 +132,8 @@ if [ "$SA_UI" = nextjs ]; then
     die "deploy/www-nextjs is missing: run frontend/build.sh (or use --www-alpine)"
   cp -R "$STAGE/www-nextjs/." "$STAGE/www/"
   rm -f "$STAGE/www/BUILD"
-  if [ -n "$(find frontend/app frontend/components frontend/hooks frontend/lib \
-      frontend/locales frontend/types -newer deploy/www-nextjs/BUILD -type f | head -1)" ]; then
+  if is_stale deploy/www-nextjs/BUILD frontend/app frontend/components \
+      frontend/hooks frontend/lib frontend/locales frontend/types; then
     warn "🖥️  frontend sources are newer than deploy/www-nextjs: run frontend/build.sh"
   fi
   ok "🖥️  front-end: Next.js $(cat deploy/www-nextjs/BUILD)"
@@ -165,7 +185,7 @@ if [ "$SA_ONLY_WWW" = 0 ]; then
     if [ -f "$sb" ]; then
       version="$(git describe --always --dirty --tags 2>/dev/null || echo unknown)"
       printf '%s\n' "$version" > "$STAGE/$d/$d.version"
-      if [ -n "$(find "deploy/$d/src" -newer "$sb" -type f | head -1)" ]; then
+      if is_stale "$sb" "deploy/$d/src" "deploy/$d/build.sh"; then
         warn "📡 $d sources are newer than the binary: run deploy/$d/build.sh"
       else
         ok "📡 $d $version"
@@ -180,7 +200,7 @@ if [ "$SA_ONLY_WWW" = 0 ]; then
   db_version="$(sed -n 's/^VERSION=//p' deploy/dropbear/build.sh)"
   if [ ! -f "$db" ]; then
     warn "🔐 $db is missing: run deploy/dropbear/build.sh (the modem keeps its SSH server)"
-  elif [ deploy/dropbear/build.sh -nt "$db" ]; then
+  elif is_stale "$db" deploy/dropbear/build.sh; then
     warn "🔐 deploy/dropbear/build.sh is newer than the binary: run it (pinned $db_version)"
   else
     ok "🔐 dropbear $db_version"
